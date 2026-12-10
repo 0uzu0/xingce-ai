@@ -61,8 +61,8 @@ docker compose ps          # api 应为 healthy
 
 访问 `http://<NAS-IP>:8080`，用上面的 `XINGCE_ADMIN_EMAIL` / `XINGCE_ADMIN_PASSWORD` 登录。
 
-> 若 `docker compose pull` 报 `unauthorized`，说明 GHCR 包还是私有的：
-> `echo <有 read:packages 权限的 PAT> | docker login ghcr.io -u 0uzu0 --password-stdin`，
+> 镜像已设为公开（匿名 `docker pull` 可用，已验证 v0.1.0）。若你把包改回私有，
+> `docker compose pull` 会报 `unauthorized`：`echo <有 read:packages 权限的 PAT> | docker login ghcr.io -u 0uzu0 --password-stdin`，
 > 或改用源码构建（见第 8 节）。
 
 UGOS 图形界面同样可用：**Docker → 项目 → 新增 → 选择该目录的 docker-compose.yml**，
