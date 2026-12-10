@@ -1,0 +1,41 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Local data (real question bank must never be committed)
+data/
+backend/data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+*.log
+reports/
+backups/
+
+# Node / frontend
+node_modules/
+frontend/dist/
+frontend/.build-temp/
+.vite/
+
+# Secrets
+.env
+.env.local
+deploy/.env
+!deploy/.env.example
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local verification scratch space
+.e2e/

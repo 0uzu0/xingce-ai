@@ -1,0 +1,57 @@
+"""Application factory: API prefix, CORS, structured logging, global errors."""
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from app.api.v1.router import router as v1_router
+from app.config import settings
+from app.errors import (
+    AppError,
+    app_exception_handler,
+    http_exception_handler,
+    unexpected_exception_handler,
+    validation_exception_handler,
+)
+from app.observability import JsonFormatter, configure_logging
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    configure_logging()
+    from app.database import engine
+    from app.models import Base
+    from app.services.search_service import ensure_fts
+
+    Base.metadata.create_all(bind=engine)
+    ensure_fts(engine)
+    yield
+
+
+def create_app() -> FastAPI:
+    configure_logging()
+    app = FastAPI(
+        title="Xingce AI Backend",
+        version="0.1.0",
+        lifespan=lifespan,
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials="*" not in settings.cors_origins,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    app.add_exception_handler(AppError, app_exception_handler)
+    app.add_exception_handler(RequestValidationError, validation_exception_handler)
+    app.add_exception_handler(StarletteHTTPException, http_exception_handler)
+    app.add_exception_handler(Exception, unexpected_exception_handler)
+    app.include_router(v1_router, prefix="/api/v1")
+    return app
+
+
+app = create_app()

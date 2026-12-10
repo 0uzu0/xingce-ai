@@ -1,0 +1,45 @@
+services:
+  api:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    container_name: xingce-ai-api
+    environment:
+      XINGCE_DATA_DIR: /app/data
+      XINGCE_DB_PATH: /app/data/xingce.db
+      XINGCE_DATABASE_URL: sqlite:////app/data/xingce.db
+      XINGCE_CORS_ORIGINS: ${XINGCE_CORS_ORIGINS:-http://localhost:8080}
+      XINGCE_SECRET_KEY: ${XINGCE_SECRET_KEY:-change-me}
+      XINGCE_SOURCE_REPO: ${XINGCE_SOURCE_REPO:-}
+      XINGCE_UPSTREAM_REPO: ${XINGCE_UPSTREAM_REPO:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+    volumes:
+      - ../data:/app/data
+      - ../data/source:/source:ro
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3).status == 200 else 1)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+    container_name: xingce-ai-web
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    restart: unless-stopped
