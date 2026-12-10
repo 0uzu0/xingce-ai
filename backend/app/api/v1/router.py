@@ -1,4 +1,4 @@
-﻿"""Thin HTTP routers; each endpoint delegates to a service/repository."""
+"""Thin HTTP routers; each endpoint delegates to a service/repository."""
 from __future__ import annotations
 
 from typing import Annotated
@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.deps import AdminUser, CurrentUser, DbSession
-from app.errors import BadRequestError, NotFoundError
+from app.errors import BadRequestError, NotFoundError, UnauthorizedError
 from app.models import GithubRepository, User
 from app.repositories.question_repository import QuestionRepository
 from app import serialization as serialize
@@ -81,7 +81,10 @@ def register(payload: RegisterRequest, db: Db):
 
 @router.post("/auth/login", response_model=TokenOut, tags=["auth"])
 def login(payload: LoginRequest, db: Db):
-    user = auth_service.authenticate_user(db, payload.email, payload.password)
+    try:
+        user = auth_service.authenticate_user(db, payload.email, payload.password)
+    except auth_service.AuthError as exc:
+        raise UnauthorizedError(str(exc)) from exc
     return auth_service.make_token_response(user)
 
 

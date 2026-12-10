@@ -55,9 +55,11 @@ function normalise(error: unknown): ApiError {
           ? '没有权限执行该操作'
           : status === 404
             ? '请求的资源不存在'
-            : status && status >= 500
-              ? '服务暂时不可用，请稍后重试'
-              : '网络连接失败，请检查服务是否已启动')
+            : status === 422
+              ? '提交的内容格式不正确，请检查输入（如邮箱格式）'
+              : status && status >= 500
+                ? '服务暂时不可用，请稍后重试'
+                : '网络连接失败，请检查服务是否已启动')
     return new ApiError(message, data?.code ?? status ?? 'NETWORK_ERROR', status, data?.detail)
   }
   if (error instanceof ApiError) return error

@@ -3,10 +3,9 @@ import { api, getToken, setToken, ApiError } from '@/api'
 
 export interface CurrentUser {
   id: number | string
-  username: string
-  nickname?: string
+  email?: string
+  full_name?: string
   role?: string
-  avatar?: string
 }
 
 interface AuthResponse {
@@ -25,7 +24,7 @@ export const useUserStore = defineStore('user', {
   getters: {
     isAuthenticated: (state) => Boolean(state.token),
     isAdmin: (state) => state.user?.role === 'admin',
-    displayName: (state) => state.user?.nickname || state.user?.username || '未登录',
+    displayName: (state) => state.user?.full_name || state.user?.email || '未登录',
   },
   actions: {
     async fetchCurrentUser() {
@@ -43,11 +42,11 @@ export const useUserStore = defineStore('user', {
         this.loading = false
       }
     },
-    async login(username: string, password: string) {
+    async login(email: string, password: string) {
       this.loading = true
       this.error = ''
       try {
-        const result = await api.post<AuthResponse>('/auth/login', { username, password })
+        const result = await api.post<AuthResponse>('/auth/login', { email, password })
         const token = result.access_token || result.token || null
         setToken(token)
         this.token = token

@@ -7,16 +7,10 @@ import { useRouter } from 'vue-router'
 import PageHeader from '@/components/PageHeader.vue'
 import StatePanel from '@/components/StatePanel.vue'
 
-interface LoginResponse {
-  access_token?: string
-  token?: string
-  user?: CurrentUser
-}
-
 const userStore = useUserStore()
 const router = useRouter()
 const message = useMessage()
-const username = ref('')
+const email = ref('')
 const password = ref('')
 const profile = ref<CurrentUser | null>(null)
 const loading = ref(false)
@@ -25,13 +19,18 @@ const error = ref('')
 const authenticated = computed(() => Boolean(getToken() || userStore.token))
 
 async function login() {
-  if (!username.value.trim() || !password.value) {
-    message.warning('请输入用户名和密码')
+  const emailTrim = email.value.trim()
+  if (!emailTrim || !password.value) {
+    message.warning('请输入邮箱和密码')
+    return
+  }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emailTrim)) {
+    message.warning('请输入有效的邮箱地址')
     return
   }
   loading.value = true
   error.value = ''
-  const ok = await userStore.login(username.value.trim(), password.value)
+  const ok = await userStore.login(emailTrim, password.value)
   loading.value = false
   if (ok) {
     profile.value = userStore.user
@@ -71,8 +70,8 @@ onMounted(loadProfile)
 
     <n-card v-if="!authenticated" class="mx-auto max-w-md rounded-xl shadow-card">
       <n-form @submit.prevent="login">
-        <n-form-item label="用户名">
-          <n-input v-model:value="username" placeholder="请输入用户名" autocomplete="username" />
+        <n-form-item label="邮箱">
+          <n-input v-model:value="email" placeholder="请输入邮箱" autocomplete="username" :input-props="{ inputmode: 'email' }" />
         </n-form-item>
         <n-form-item label="密码">
           <n-input v-model:value="password" type="password" placeholder="请输入密码" autocomplete="current-password" show-password-on="click" />
@@ -82,18 +81,18 @@ onMounted(loadProfile)
           <n-button type="primary" :loading="loading" attr-type="submit">登录</n-button>
         </div>
       </n-form>
-      <p class="mt-4 text-xs text-muted">登录接口：POST /api/v1/auth/login</p>
+      <p class="mt-4 text-xs text-muted">使用管理员邮箱登录（容器首次启动时由 XINGCE_ADMIN_EMAIL 创建）</p>
     </n-card>
 
     <n-card v-else class="mx-auto max-w-2xl rounded-xl shadow-card">
       <StatePanel :loading="loading" :error="error" :empty="!profile" empty-description="暂无个人信息">
         <div class="flex flex-wrap items-center gap-4">
           <span class="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-blue-50 text-2xl font-bold text-brand">
-            {{ (profile?.nickname || profile?.username || '?').slice(0, 1).toUpperCase() }}
+            {{ (profile?.full_name || profile?.email || '?').slice(0, 1).toUpperCase() }}
           </span>
           <div class="min-w-0">
-            <h2 class="truncate text-lg font-bold text-ink">{{ profile?.nickname || profile?.username || '用户' }}</h2>
-            <p class="text-xs text-muted">ID: {{ profile?.id ?? '—' }}</p>
+            <h2 class="truncate text-lg font-bold text-ink">{{ profile?.full_name || profile?.email || '用户' }}</h2>
+            <p class="text-xs text-muted">{{ profile?.email ?? `ID: ${profile?.id ?? '—'}` }}</p>
             <n-tag v-if="profile?.role" size="small" type="success" class="mt-2">{{ profile.role }}</n-tag>
           </div>
         </div>

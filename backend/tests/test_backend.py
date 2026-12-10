@@ -117,6 +117,19 @@ def test_auth_register_login_me(client):
     assert me.json()["email"] == "student@example.com"
 
 
+def test_login_wrong_password_is_401(client):
+    client.post(
+        "/api/v1/auth/register",
+        json={"email": "wrongpw@example.com", "password": "secret123"},
+    )
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "wrongpw@example.com", "password": "not-the-password"},
+    )
+    assert login.status_code == 401, login.text
+    assert login.json()["code"] == "unauthorized"
+
+
 def test_real_corpus_import_and_idempotence(db_session):
     source = Path(settings.source_path)
     if not source.is_dir():
