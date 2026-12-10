@@ -1,4 +1,4 @@
-﻿# 行测 AI 学习平台（xingce-ai）
+# 行测 AI 学习平台（xingce-ai）
 
 本地个人学习平台：FastAPI + SQLAlchemy 2.x + Alembic 后端，Vue 3 + Vite 前端，SQLite 持久化（可平滑迁移 PostgreSQL）。题库同步、题目版本、知识卡、答题/错题/收藏与审计日志共用一套结构化 schema；仓库不包含题库正文、图片或答题样例数据。
 
@@ -42,14 +42,16 @@ backend\.venv\Scripts\python.exe scripts\verify_e2e.py
 cd backend; .venv\Scripts\python.exe -m pytest -q
 ```
 
-最近一次实测（真实题库 `xingcezhenti`）：
+最近一次实测（真实题库 `xingcezhenti`，上游 `main` = `3016728e6f8e07e335904b849435f2f116893e48`）：
 - 导入：437 套试卷、3370 道题、8418 条题目出现记录、3564 个版本快照、294 个材料块、5604 张图片；二次导入 `0 added / 0 modified`。
 - 一致性：`unique_qid=3370`、`empty_answer=0`、`orphan_paper_questions=0`。
 - 检索：`下列说法` 走 FTS5 trigram（5 命中），`逻辑` 走 LIKE 回退（5 命中）。
+- 同步：`POST /api/v1/admin/repos` 注册仓库后 `POST /api/v1/admin/repos/{id}/sync` 会用 `git clone --depth 1` 落到 `XINGCE_GITHUB_STAGING_PATH/<owner__repo>`，再次同步走 `git fetch` + `reset --hard FETCH_HEAD`，并把 commit sha 记入 `github_repositories.last_sync_commit`；本次实测首次同步导入 3370 题，第二次同步 commit 未变、`added=0 / modified=0`。
 - 流程：注册登录、练习自动保存/交卷、考试报告、错题本（答错自动入册）、收藏、统计、本地 AI 讲解、管理员统计与索引重建、复导入后学习历史保留，全部通过。
 
 ## 约束
 - `questions.qid` 唯一；同步只允许按 qid 增量更新，不覆盖用户学习数据；正式数据保护：同步不覆盖官方题源内容。
+- 同步依赖本机 `git`（无 git 时同步接口返回 502 `SyncError`）；`role=official` 的仓库拒绝直接同步到默认分支，`role=local` 的内部记录（`local/corpus`）只记录本地导入、不触发 git。
 - 题目正文、选项、答案与解析的版本快照保存在版本表和 JSON 字段中，答题记录通过 `question_version_id` 与 qid 双锚定。
 - 检索：`question_fts` / `knowledge_fts` 为 FTS5 `tokenize='trigram'` 虚拟表，启动时按需重建；查询长度 < 3 字符或 FTS 异常时自动回退 LIKE。
 - Windows 下 SQLite 批量导入需要 `PRAGMA temp_store=MEMORY`（见 `app/database.py`），否则大事务在文件型临时存储上会报 `unable to open database file`。

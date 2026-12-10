@@ -96,7 +96,7 @@
 | POST | `/admin/search/rebuild` | 重建 FTS5 索引，返回重建行数 |
 | GET | `/admin/repos` | 仓库列表 |
 | POST | `/admin/repos` | `{name?, full_name, url, branch?, role?}` 登记仓库（主仓库 `role=primary`，上游 `role=upstream`） |
-| POST | `/admin/repos/{repo_id}/sync` | `{dry_run?, source_dir?}`；默认 `dry_run=true` 只比对不落库，返回 `{commit, changes[], added, modified, unchanged, protected, applied}`；主仓库数据受保护，上游覆盖会被拒绝 |
+| POST | `/admin/repos/{repo_id}/sync` | query `dry_run?`（默认 `false`）；先用 git 把 `repo.url` 克隆/快进到 `XINGCE_GITHUB_STAGING_PATH/<owner__repo>` 再导入，`changes[]` 会带上 `fetch`（含 `commit`、`branch`）与 `staging_import` 记录，并更新 `last_sync_commit` / `last_sync_at`；返回 `{commit, changes[], added, modified, unchanged, protected, applied}`；主仓库数据受保护，上游覆盖会被拒绝 |
 | GET | `/admin/syncs` | 同步历史 |
 | GET | `/admin/distill?status=pending` | 蒸馏任务列表 |
 | POST | `/admin/distill/enqueue` | `{qid?|question_id?, priority?, prompt?}` 入队 |

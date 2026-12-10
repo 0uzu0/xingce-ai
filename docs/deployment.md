@@ -1,4 +1,4 @@
-# 部署说明
+﻿# 部署说明
 
 ## 目录与数据
 - Compose 文件：`deploy/docker-compose.yml`，环境变量示例：`deploy/.env.example`。
@@ -34,13 +34,13 @@ docker compose -f deploy/docker-compose.yml exec api alembic upgrade head
 - `XINGCE_SOURCE_PATH` / `SOURCE_PATH`：真实题库目录；`XINGCE_SOURCE_REPO` 可填仓库 URL。
 - `XINGCE_SECRET_KEY`：JWT 签名密钥；生产环境必须替换。
 - `XINGCE_CORS_ORIGINS`：逗号分隔的来源列表。
-- `XINGCE_GITHUB_STAGING_PATH`：GitHub 同步暂存目录，默认 `data/staging`。
+- `XINGCE_GITHUB_STAGING_PATH`：GitHub 同步暂存目录，默认 `data/staging`；同步时按 `<owner__repo>` 在其下克隆，需要本机 `git`（缺失时同步接口返回 502）。
 - `OPENAI_API_KEY` / `OPENAI_BASE_URL` / `OPENAI_MODEL` / `OPENAI_TIMEOUT`：可选（也接受 `XINGCE_AI_*` 前缀）；留空时蒸馏任务保持 `pending`，AI 讲解回退本地知识卡，不调用伪实现。
 
 ## 验收与自检
 ```powershell
 backend\.venv\Scripts\python.exe scripts\verify_e2e.py   # 端到端
-cd backend; .venv\Scripts\python.exe -m pytest -q        # 14 项测试
+cd backend; .venv\Scripts\python.exe -m pytest -q        # 17 项测试
 .venv\Scripts\python.exe -m alembic upgrade head         # 迁移与模型逐列一致
 ```
 

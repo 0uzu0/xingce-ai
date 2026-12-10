@@ -39,3 +39,5 @@ Thumbs.db
 
 # Local verification scratch space
 .e2e/
+backend/pytest-of-*/
+pytest-of-*/
