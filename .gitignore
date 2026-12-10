@@ -43,3 +43,4 @@ backend/pytest-of-*/
 pytest-of-*/
 backend/xingce-dbg-*/
 backend/xingce-*/
+backend/.pytest-tmp/
