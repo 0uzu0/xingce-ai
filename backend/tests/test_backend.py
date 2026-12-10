@@ -143,7 +143,7 @@ def test_question_list_search_and_practice_flow(client, isolated_db):
             Question(
                 qid="TEST-001",
                 stem="1+1=?",
-                options={"A": "1", "B": "2"},
+                options_json={"A": "1", "B": "2"},
                 answer="B",
                 explanation="basic arithmetic",
                 module="常识判断",
