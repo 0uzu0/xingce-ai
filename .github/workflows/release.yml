@@ -1,0 +1,164 @@
+name: Release
+
+# Tag a commit (git tag v0.1.0 && git push origin v0.1.0) to build the
+# distributable zips + git bundle, publish container images to GHCR and
+# attach everything to a GitHub Release.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+env:
+  IMAGE_API: ghcr.io/0uzu0/xingce-ai-api
+  IMAGE_WEB: ghcr.io/0uzu0/xingce-ai-web
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  package:
+    name: Package zips and bundle
+    needs: ci
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Resolve version
+        id: meta
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            VERSION="${GITHUB_REF_NAME}"
+          else
+            VERSION="dev-$(git rev-parse --short HEAD)"
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+          echo "full=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      - name: Assemble release artefacts
+        run: |
+          set -euo pipefail
+          V="${{ steps.meta.outputs.version }}"
+          S="${{ steps.meta.outputs.sha }}"
+          FULL="${{ steps.meta.outputs.full }}"
+          OUT=out
+          mkdir -p "$OUT" staging
+
+          # 1) plain source archive
+          git archive --format=zip --prefix=xingce-ai/ -o "$OUT/xingce-ai-src-${S}.zip" HEAD
+
+          # 2) deploy archive = source + prebuilt SPA
+          unzip -q "$OUT/xingce-ai-src-${S}.zip" -d staging
+          cp -r frontend/dist staging/xingce-ai/frontend/dist
+          (cd staging && zip -qr "../$OUT/xingce-ai-deploy-${S}.zip" xingce-ai)
+
+          # 3) full git history
+          git bundle create "$OUT/xingce-ai-${S}.bundle" --all
+
+          cat > "$OUT/MANIFEST.txt" <<EOF
+          xingce-ai ${V}
+          commit: ${FULL}
+          source: https://github.com/${GITHUB_REPOSITORY}
+          built: $(date -u +%Y-%m-%dT%H:%M:%SZ) by GitHub Actions
+
+          xingce-ai-src-${S}.zip     git archive of the source tree
+          xingce-ai-deploy-${S}.zip  source + frontend/dist (ready to serve)
+          xingce-ai-${S}.bundle      full git history (git clone xingce-ai-${S}.bundle)
+
+          images:
+            ${IMAGE_API}:${V}
+            ${IMAGE_WEB}:${V}
+          EOF
+
+          (cd "$OUT" && sha256sum ./* > SHA256SUMS.txt && ls -l)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-packages
+          path: out/
+          if-no-files-found: error
+
+  image:
+    name: Build image (${{ matrix.name }})
+    needs: ci
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: api
+            image: ghcr.io/0uzu0/xingce-ai-api
+            context: backend
+          - name: web
+            image: ghcr.io/0uzu0/xingce-ai-web
+            context: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ matrix.image }}
+          tags: |
+            type=ref,event=tag
+            type=semver,pattern={{version}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/') }}
+            type=sha,format=short,enable=${{ !startsWith(github.ref, 'refs/tags/') }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  release:
+    name: Publish GitHub Release
+    needs: [package, image]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-packages
+          path: out
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: out/*
+          fail_on_unmatched_files: true
+          body: |
+            ## 容器镜像
+
+            ```bash
+            docker pull ghcr.io/0uzu0/xingce-ai-api:${{ github.ref_name }}
+            docker pull ghcr.io/0uzu0/xingce-ai-web:${{ github.ref_name }}
+            ```
+
+            绿联 NAS / docker compose 部署见 `docs/deploy-ugreen.md`，把
+            `deploy/docker-compose.yml` 里的 `XINGCE_VERSION` 设为 `${{ github.ref_name }}`。
+
+            ## 离线包
+
+            - `xingce-ai-src-*.zip` 纯源码
+            - `xingce-ai-deploy-*.zip` 源码 + 已构建前端
+            - `xingce-ai-*.bundle` 完整 git 历史（`git clone xingce-ai-*.bundle`）
+            - `SHA256SUMS.txt` 校验和

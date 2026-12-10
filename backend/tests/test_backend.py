@@ -173,3 +173,29 @@ def test_question_list_search_and_practice_flow(client, isolated_db):
     assert saved.json()["saved"] is True
     report = client.post(f"/api/v1/practice/sessions/{session_id}/finish", headers=headers)
     assert report.status_code == 200, report.text
+
+
+def test_register_rejects_self_service_admin(client):
+    response = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "sneaky@example.com",
+            "password": "secret123",
+            "full_name": "Sneaky",
+            "role": "admin",
+        },
+    )
+    assert response.status_code == 400, response.text
+
+
+def test_ensure_admin_is_idempotent(db_session):
+    from app.services.auth_service import ensure_admin, verify_password
+
+    first = ensure_admin(db_session, "Root@Example.com", "Passw0rd!")
+    assert first is not None and first.role == "admin" and first.email == "root@example.com"
+
+    # A second boot must not duplicate the account nor reset a changed password.
+    second = ensure_admin(db_session, "root@example.com", "AnotherPassw0rd!")
+    assert second.id == first.id
+    assert verify_password("Passw0rd!", second.hashed_password)
+    assert db_session.scalar(select(func.count()).select_from(User)) == 1

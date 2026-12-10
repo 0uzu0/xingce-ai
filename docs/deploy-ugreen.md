@@ -1,0 +1,153 @@
+# 绿联 NAS（UGOS Pro）Docker Compose 部署
+
+镜像由 GitHub Actions 在打 tag 时自动构建并推送到 GHCR，NAS 上只拉取、不编译。
+发布页：<https://github.com/0uzu0/xingce-ai/releases>
+
+| 镜像 | 说明 |
+| --- | --- |
+| `ghcr.io/0uzu0/xingce-ai-api` | FastAPI 后端 + SQLite |
+| `ghcr.io/0uzu0/xingce-ai-web` | Nginx 托管的 Vue 前端，`/api` 反代到 api |
+
+## 1. 准备目录
+
+SSH 登录 NAS（或使用 UGOS 的「文件管理」）建目录：
+
+```bash
+mkdir -p /volume1/docker/xingce-ai/data /volume1/docker/xingce-ai/corpus
+cd /volume1/docker/xingce-ai
+```
+
+把仓库里的两个文件放到该目录：
+
+```bash
+# 方式 A：从 Release 的 deploy 包解压后拷贝
+#   解压 xingce-ai-deploy-*.zip，把 deploy/docker-compose.yml、deploy/.env.example 拷到当前目录
+# 方式 B：直接下载
+curl -fLO https://raw.githubusercontent.com/0uzu0/xingce-ai/main/deploy/docker-compose.yml
+curl -fLO https://raw.githubusercontent.com/0uzu0/xingce-ai/main/deploy/.env.example
+mv .env.example .env
+```
+
+## 2. 写 `.env`
+
+```ini
+XINGCE_VERSION=v0.1.0          # 与 Release tag 一致
+XINGCE_PORT=8080               # 网页端口，冲突就换
+TZ=Asia/Shanghai
+
+XINGCE_SECRET_KEY=<openssl rand -hex 32 的输出>
+XINGCE_CORS_ORIGINS=*
+
+# 首次启动会自动创建这个管理员账号（已存在则只修复角色，不会重置密码）
+XINGCE_ADMIN_EMAIL=admin@example.com
+XINGCE_ADMIN_PASSWORD=换成你的强密码
+
+# 模型接入，留空则蒸馏任务保持 pending，不会编造结果
+OPENAI_API_KEY=
+OPENAI_BASE_URL=
+OPENAI_MODEL=
+```
+
+`openssl rand -hex 32` 在 NAS 上不可用时，用任意 64 位十六进制串代替即可。
+
+## 3. 启动
+
+```bash
+cd /volume1/docker/xingce-ai
+docker compose pull
+docker compose up -d
+docker compose ps          # api 应为 healthy
+```
+
+访问 `http://<NAS-IP>:8080`，用上面的 `XINGCE_ADMIN_EMAIL` / `XINGCE_ADMIN_PASSWORD` 登录。
+
+> 若 `docker compose pull` 报 `unauthorized`，说明 GHCR 包还是私有的：
+> `echo <有 read:packages 权限的 PAT> | docker login ghcr.io -u 0uzu0 --password-stdin`，
+> 或改用源码构建（见第 8 节）。
+
+UGOS 图形界面同样可用：**Docker → 项目 → 新增 → 选择该目录的 docker-compose.yml**，
+端口映射保持 `8080:80` 即可。
+
+## 4. 导入题库（二选一）
+
+**A. 上传语料到 NAS（离线）**
+
+把题库 Markdown 目录放到 `/volume1/docker/xingce-ai/corpus/`，然后：
+
+```bash
+docker compose exec api python -m app.cli import /app/corpus
+docker compose exec api python -m app.cli check     # 一致性检查
+```
+
+**B. 从 GitHub 同步（在线，增量）**
+
+后台已内置 git 同步，登录后调用管理接口即可：
+
+```bash
+TOKEN=<登录返回的 access_token>
+curl -X POST http://<NAS-IP>:8080/api/v1/admin/repos \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"full_name":"0uzu0/xingcezhenti","url":"https://github.com/0uzu0/xingcezhenti","branch":"main","role":"official"}'
+
+curl -X POST http://<NAS-IP>:8080/api/v1/admin/repos/1/sync \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+同步会 `git clone --depth 1` 到 `/app/data/staging`，按 qid 增量导入并记录 commit sha，
+重复同步不会重复插入，也不会动答题记录。
+
+## 5. 蒸馏知识卡
+
+配置了模型后：
+
+```bash
+curl -X POST http://<NAS-IP>:8080/api/v1/admin/distill/enqueue \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"limit":50}'
+curl -X POST http://<NAS-IP>:8080/api/v1/admin/distill/process \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"limit":20}'
+```
+
+`GET /api/v1/admin/distill` 查看 pending/succeeded/failed 计数。
+
+## 6. 升级
+
+```bash
+cd /volume1/docker/xingce-ai
+sed -i 's/^XINGCE_VERSION=.*/XINGCE_VERSION=v0.2.0/' .env
+docker compose pull
+docker compose up -d
+```
+
+数据都在 `./data`（SQLite + staging），升级镜像不会丢。启动时后端会自动
+`create_all` 补齐新表，也可手动 `docker compose exec api alembic upgrade head`。
+
+## 7. 备份
+
+```bash
+cd /volume1/docker/xingce-ai
+tar czf /volume1/backup/xingce-$(date +%F).tar.gz data .env
+```
+
+SQLite 使用 WAL 模式，热备份建议先停 api：
+
+```bash
+docker compose stop api && tar czf /volume1/backup/xingce-$(date +%F).tar.gz data && docker compose start api
+```
+
+## 8. 无 GHCR 访问时本地构建
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+```
+
+前端构建在 NAS 上约需 2GB 内存，较慢；能拉镜像就别构建。
+
+## 9. 排错
+
+| 现象 | 处理 |
+| --- | --- |
+| `api` 一直 unhealthy | `docker compose logs api`，多为 `/app/data` 无写权限 |
+| 8080 打不开 | `docker compose ps` 看 web 是否起来；确认端口没被 UGOS 应用占用 |
+| 登录 401 | 用 `.env` 里的 `XINGCE_ADMIN_EMAIL`；改过密码后 env 里的旧密码不再生效 |
+| 注册返回 400 "Admin registration is disabled" | 正常：管理员只能由 env 引导创建，前端注册默认是 student |
+| 同步 502 SyncError | 容器内没有 git 或网络不通：`docker compose exec api git --version` |

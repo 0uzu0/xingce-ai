@@ -1,25 +1,40 @@
+name: xingce-ai
+
+# 生产部署（绿联 NAS / 任意 docker compose 主机）：直接拉取 GitHub Actions
+# 构建好的镜像，不在本机编译。
+#
+#   cp .env.example .env   # 填 SECRET_KEY / 模型 Key
+#   docker compose pull
+#   docker compose up -d
+#
+# 想在本机从源码构建，叠加构建覆盖文件：
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+
 services:
   api:
-    build:
-      context: ../backend
-      dockerfile: Dockerfile
+    image: ghcr.io/0uzu0/xingce-ai-api:${XINGCE_VERSION:-latest}
     container_name: xingce-ai-api
+    env_file:
+      - .env
     environment:
+      TZ: ${TZ:-Asia/Shanghai}
       XINGCE_DATA_DIR: /app/data
       XINGCE_DB_PATH: /app/data/xingce.db
       XINGCE_DATABASE_URL: sqlite:////app/data/xingce.db
-      XINGCE_CORS_ORIGINS: ${XINGCE_CORS_ORIGINS:-http://localhost:8080}
+      XINGCE_CORS_ORIGINS: ${XINGCE_CORS_ORIGINS:-*}
       XINGCE_SECRET_KEY: ${XINGCE_SECRET_KEY:-change-me}
-      XINGCE_SOURCE_REPO: ${XINGCE_SOURCE_REPO:-}
-      XINGCE_UPSTREAM_REPO: ${XINGCE_UPSTREAM_REPO:-}
+      XINGCE_SOURCE_PATH: /app/corpus
+      XINGCE_GITHUB_STAGING_PATH: /app/data/staging
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-}
     volumes:
-      - ../data:/app/data
-      - ../data/source:/source:ro
-    ports:
-      - "8000:8000"
+      # SQLite 数据库、导入的题库、git staging 都落在这里，升级镜像不丢数据
+      - ./data:/app/data
+      # 可选：把本地题库语料挂进来（不挂也能用 GitHub 同步）
+      - ./corpus:/app/corpus:ro
+    expose:
+      - "8000"
     healthcheck:
       test:
         - CMD
@@ -29,17 +44,34 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
-      start_period: 20s
+      start_period: 30s
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   web:
-    build:
-      context: ../frontend
-      dockerfile: Dockerfile
+    image: ghcr.io/0uzu0/xingce-ai-web:${XINGCE_VERSION:-latest}
     container_name: xingce-ai-web
     depends_on:
       api:
         condition: service_healthy
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
     ports:
-      - "8080:80"
+      # 宿主端口:容器端口，绿联 NAS 上用 8080 或你想开的端口
+      - "${XINGCE_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

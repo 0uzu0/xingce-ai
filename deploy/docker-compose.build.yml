@@ -1,0 +1,18 @@
+# 源码本地构建覆盖文件（开发机 / 无 GHCR 访问的机器）
+#
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+#
+# 注意：在绿联 NAS 上构建前端需要 2GB+ 内存，比较慢，优先用 GHCR 镜像。
+
+services:
+  api:
+    image: xingce-ai-api:local
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+
+  web:
+    image: xingce-ai-web:local
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile

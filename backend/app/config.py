@@ -96,6 +96,15 @@ class Settings:
             os.getenv("XINGCE_GITHUB_STAGING_PATH", str(DATA_DIR / "staging"))
         ).resolve()
     )
+    admin_email: str = field(
+        default_factory=lambda: os.getenv("XINGCE_ADMIN_EMAIL", "").strip()
+    )
+    admin_password: str = field(
+        default_factory=lambda: os.getenv("XINGCE_ADMIN_PASSWORD", "")
+    )
+    allow_admin_self_register: bool = field(
+        default_factory=lambda: _env_bool("XINGCE_ALLOW_ADMIN_SELF_REGISTER", False)
+    )
 
     @property
     def ai_enabled(self) -> bool:

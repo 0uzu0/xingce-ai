@@ -121,6 +121,11 @@ def register_user(
         raise AuthError("Email already registered")
     if role not in {"student", "teacher", "admin"}:
         raise AuthError("Invalid role")
+    if role == "admin" and not settings.allow_admin_self_register:
+        # Admins are provisioned from XINGCE_ADMIN_EMAIL / XINGCE_ADMIN_PASSWORD
+        # (see ensure_admin) so a public deployment cannot be taken over by
+        # whoever registers first.
+        raise AuthError("Admin registration is disabled")
     user = User(
         email=email,
         hashed_password=hash_password(password),
@@ -136,3 +141,33 @@ def register_user(
 def make_token_response(user: User) -> dict[str, Any]:
     token, expires_in = create_access_token(user.id, user.role)
     return {"access_token": token, "token_type": "bearer", "expires_in": expires_in}
+
+
+def ensure_admin(db: Session, email: str, password: str) -> User | None:
+    """Create (or promote) the bootstrap administrator configured via env.
+
+    Idempotent: an existing account only gets its role/is_active repaired, the
+    password is never overwritten, so a password changed in the UI survives a
+    container restart.
+    """
+    email = (email or "").strip().lower()
+    if not email or not password:
+        return None
+    if not EMAIL_RE.match(email):
+        raise AuthError("Invalid admin email address")
+    user = db.scalar(select(User).where(User.email == email))
+    if user is None:
+        user = User(
+            email=email,
+            hashed_password=hash_password(password),
+            full_name="Administrator",
+            role="admin",
+            is_active=True,
+        )
+        db.add(user)
+    else:
+        user.role = "admin"
+        user.is_active = True
+    db.commit()
+    db.refresh(user)
+    return user

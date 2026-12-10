@@ -1,0 +1,12 @@
+# Local dev artefacts that must never enter the image
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.pytest-tmp/
+data/
+*.db
+*.db-wal
+*.db-shm
+tests/
+.git/

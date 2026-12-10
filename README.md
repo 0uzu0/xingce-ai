@@ -1,14 +1,32 @@
 # 行测 AI 学习平台（xingce-ai）
 
+[![CI](https://github.com/0uzu0/xingce-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/0uzu0/xingce-ai/actions/workflows/ci.yml)
+[![Release](https://github.com/0uzu0/xingce-ai/actions/workflows/release.yml/badge.svg)](https://github.com/0uzu0/xingce-ai/releases)
+
 本地个人学习平台：FastAPI + SQLAlchemy 2.x + Alembic 后端，Vue 3 + Vite 前端，SQLite 持久化（可平滑迁移 PostgreSQL）。题库同步、题目版本、知识卡、答题/错题/收藏与审计日志共用一套结构化 schema；仓库不包含题库正文、图片或答题样例数据。
+
+## 部署（NAS / Docker）
+镜像由 GitHub Actions 在打 tag 时构建并推送到 GHCR，NAS 只拉取：
+
+```bash
+cd deploy
+cp .env.example .env            # 改 XINGCE_SECRET_KEY、XINGCE_ADMIN_EMAIL/PASSWORD
+docker compose pull
+docker compose up -d            # 网页 http://<NAS-IP>:8080
+```
+
+绿联 NAS（UGOS Pro）逐步说明见 [docs/deploy-ugreen.md](docs/deploy-ugreen.md)；
+无 GHCR 访问时可 `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`。
+发布：`git tag v0.1.0 && git push origin v0.1.0` → Release 页产出镜像与离线包。
+
 
 ## 目录
 - `backend/app`：应用包（配置、数据库、模型、API、服务）。
 - `backend/migrations`：Alembic 环境及初始迁移 `0001_initial.py`（26 张业务表，与 `app.models` 逐列一致）。
 - `backend/tests`：pytest 用例（认证、导入幂等、检索、答题/考试/错题/收藏/知识卡、历史保留）。
 - `frontend`：Vue 3 + Vite 前端；`frontend/nginx.conf` 负责 SPA 路由与 `/api` 反向代理。
-- `deploy`：Docker Compose 与环境示例（api healthcheck + web 依赖健康后启动）。
-- `docs`：`deployment.md`（部署）、`api.md`（接口契约）、`ui-spec.md`（前端设计规范）。
+- `deploy`：Docker Compose（GHCR 镜像）、本地构建 override 与环境示例（api healthcheck + web 依赖健康后启动）。
+- `docs`：`deployment.md`（部署）、`deploy-ugreen.md`（绿联 NAS）、`api.md`（接口契约）、`ui-spec.md`（前端设计规范）。
 - `scripts/verify_e2e.py`：端到端验收脚本（真实题库导入 + 全接口冒烟）。
 
 ## 本地启动
@@ -38,7 +56,7 @@ New-Item -ItemType Junction -Path data\source\xingcezhenti -Target <已有题库
 # 端到端：导入 → 幂等复导入 → 一致性 → FTS/LIKE 检索 → HTTP 全流程 → 历史保留
 backend\.venv\Scripts\python.exe scripts\verify_e2e.py
 
-# 单元/集成测试
+# 单元/集成测试（19 项，无题库语料时也可跑）
 cd backend; .venv\Scripts\python.exe -m pytest -q
 ```
 

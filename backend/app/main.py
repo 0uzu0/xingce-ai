@@ -1,6 +1,7 @@
 """Application factory: API prefix, CORS, structured logging, global errors."""
 from __future__ import annotations
 
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -29,6 +30,21 @@ async def lifespan(app: FastAPI):
 
     Base.metadata.create_all(bind=engine)
     ensure_fts(engine)
+
+    if settings.admin_email and settings.admin_password:
+        from app.database import SessionLocal
+        from app.services.auth_service import AuthError, ensure_admin
+
+        with SessionLocal() as db:
+            try:
+                ensure_admin(db, settings.admin_email, settings.admin_password)
+                logging.getLogger("xingce.auth").info(
+                    "bootstrap administrator ensured", extra={"email": settings.admin_email}
+                )
+            except AuthError as exc:
+                logging.getLogger("xingce.auth").warning(
+                    "bootstrap administrator skipped: %s", exc
+                )
     yield
 
 
