@@ -1,4 +1,4 @@
-"""Idempotent importer for the real xingcezhenti Markdown corpus.
+﻿"""Idempotent importer for the real xingcezhenti Markdown corpus.
 
 Writes ExamPaper, Question, QuestionVersion, QuestionMaterial, QuestionImage,
 and PaperQuestion rows. Re-importing an unchanged corpus changes nothing.
@@ -349,11 +349,35 @@ def consistency_check(db: Session | None = None) -> dict[str, Any]:
             )
         except Exception:
             counts["orphan_paper_questions"] = 0
+        try:
+            counts["duplicate_occurrences"] = int(
+                db.execute(
+                    text(
+                        "SELECT COUNT(*) FROM (SELECT paper_id, question_id FROM paper_questions "
+                        "GROUP BY paper_id, question_id HAVING COUNT(*) > 1)"
+                    )
+                ).scalar() or 0
+            )
+            counts["duplicate_sequences"] = int(
+                db.execute(
+                    text(
+                        "SELECT COUNT(*) FROM (SELECT paper_id, seq FROM paper_questions "
+                        "GROUP BY paper_id, seq HAVING COUNT(*) > 1)"
+                    )
+                ).scalar() or 0
+            )
+        except Exception:
+            counts["duplicate_occurrences"] = 0
+            counts["duplicate_sequences"] = 0
         errors: list[str] = []
         if counts["questions"] != counts["unique_qid"]:
             errors.append("duplicate question qids detected")
         if counts["orphan_paper_questions"]:
             errors.append("paper_questions reference missing questions")
+        if counts.get("duplicate_occurrences"):
+            errors.append("duplicate paper_questions rows for the same question")
+        if counts.get("duplicate_sequences"):
+            errors.append("duplicate seq values inside a paper")
         if counts["empty_answer"]:
             errors.append("questions with empty answer detected")
         if counts["questions"] == 0:
