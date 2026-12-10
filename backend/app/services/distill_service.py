@@ -31,6 +31,18 @@ def enqueue(
             .order_by(QuestionVersion.version_no.desc())
         )
         question_version_id = version.id if version else None
+    existing = db.scalar(
+        select(DistillTask)
+        .where(
+            DistillTask.question_id == question_id,
+            DistillTask.question_version_id == question_version_id,
+            DistillTask.status.in_(("pending", "processing")),
+        )
+        .order_by(DistillTask.id.desc())
+    )
+    if existing is not None:
+        # Re-enqueuing an unchanged question must not create duplicate work.
+        return existing
     row = DistillTask(
         question_id=question_id,
         question_version_id=question_version_id,

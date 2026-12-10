@@ -200,3 +200,18 @@ def test_tutor_falls_back_to_local_knowledge(client, isolated_db):  # noqa: F811
     body = reply.json()
     assert body["answer"]
     assert body["local"] is True
+
+def test_distill_enqueue_is_idempotent(client, isolated_db):  # noqa: F811
+    headers = _headers(isolated_db)
+    question = _seed(isolated_db, qid="DISTILL-002")
+    first = client.post(
+        "/api/v1/admin/distill/enqueue", headers=headers, json={"question_id": question.id}
+    )
+    assert first.status_code == 200, first.text
+    second = client.post(
+        "/api/v1/admin/distill/enqueue", headers=headers, json={"question_id": question.id}
+    )
+    assert second.status_code == 200, second.text
+    assert second.json()["id"] == first.json()["id"]
+    listed = client.get("/api/v1/admin/distill", headers=headers, params={"status": "pending"})
+    assert [task["id"] for task in listed.json()].count(first.json()["id"]) == 1

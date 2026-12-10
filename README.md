@@ -1,4 +1,4 @@
-# 行测 AI 学习平台（xingce-ai）
+﻿# 行测 AI 学习平台（xingce-ai）
 
 本地个人学习平台：FastAPI + SQLAlchemy 2.x + Alembic 后端，Vue 3 + Vite 前端，SQLite 持久化（可平滑迁移 PostgreSQL）。题库同步、题目版本、知识卡、答题/错题/收藏与审计日志共用一套结构化 schema；仓库不包含题库正文、图片或答题样例数据。
 
@@ -54,6 +54,7 @@ cd backend; .venv\Scripts\python.exe -m pytest -q
 - 检索：`question_fts` / `knowledge_fts` 为 FTS5 `tokenize='trigram'` 虚拟表，启动时按需重建；查询长度 < 3 字符或 FTS 异常时自动回退 LIKE。
 - Windows 下 SQLite 批量导入需要 `PRAGMA temp_store=MEMORY`（见 `app/database.py`），否则大事务在文件型临时存储上会报 `unable to open database file`。
 - 无模型配置时蒸馏任务保持 `pending`，不生成伪结果；外部模型仅在显式配置 OpenAI 兼容 `base_url` + `api_key` 时调用。
+- 蒸馏入队按「题目 + 题目版本」去重：同一未变化题目重复入队只会返回既有 pending 任务，不会重复消耗模型额度。
 - 依赖版本以 `backend/requirements.txt` 固定（fastapi 0.115.6 / SQLAlchemy 2.0.36 / alembic 1.14.0 / pydantic 2.10.4 / httpx 0.28.1），验收与测试均在该版本组合下通过。
 
 详细部署步骤见 [docs/deployment.md](docs/deployment.md)，接口契约见 [docs/api.md](docs/api.md)，前端规范见 [docs/ui-spec.md](docs/ui-spec.md)。
