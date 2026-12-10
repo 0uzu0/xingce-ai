@@ -41,3 +41,4 @@ Thumbs.db
 .e2e/
 backend/pytest-of-*/
 pytest-of-*/
+backend/xingce-dbg-*/
