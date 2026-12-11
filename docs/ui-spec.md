@@ -25,7 +25,7 @@
 
 ### 间距与布局
 
-- 左侧导航：`230px`（`SideNav.vue`），折叠后由 Naive UI 抽屉承载。
+- 左侧导航：`230px`（`AppSidebar.vue`），折叠后由 Naive UI 抽屉承载。
 - 顶部栏：`64px`（`AppHeader.vue`）。
 - 内容区：`p-4 sm:p-6`，卡片间距 `gap-4`。
 - 断点：`sm` 640、`md` 768、`lg` 1024、`xl` 1280。
@@ -35,37 +35,58 @@
 
 | 组件 | 文件 | Props | 说明 |
 | --- | --- | --- | --- |
-| `AppHeader` | `src/components/AppHeader.vue` | `title?` | 顶部栏：用户、日期、退出 |
-| `SideNav` | `src/components/SideNav.vue` | `items` | 左侧导航，学习端与后台共用 |
-| `PageHeader` | `src/components/PageHeader.vue` | `label: string`, `description?: string`, `count?: number \| string` | 页面标题区，带图标与计数徽标 |
-| `StatCard` | `src/components/StatCard.vue` | `label: string`, `value?: string \| number`, `suffix?: string`, `tone?: 'blue' \| 'green' \| 'slate' \| 'amber'` | 指标卡；`value` 未提供时显示 `—` |
-| `StatePanel` | `src/components/StatePanel.vue` | `loading?`, `error?`, `empty?`, `emptyDescription?`, `minHeight?` | 统一加载 / 错误 / 空态容器，默认 `minHeight=180` |
+| `AppHeader` | `src/components/common/AppHeader.vue` | — | 顶部栏：面包屑、全局搜索、同步状态灯、用户菜单 |
+| `AppSidebar` | `src/components/common/AppSidebar.vue` | `groups` | 左侧导航，学习端与管理端按分组切换 |
+| `PageHeader` | `src/components/common/PageHeader.vue` | `title`, `subtitle?` | 页面标题区，支持 `#extra` 插槽 |
+| `PageContainer` | `src/components/common/PageContainer.vue` | — | 内容区容器，统一内边距 |
+| `StatCard` | `src/components/common/StatCard.vue` | `label`, `value?`, `hint?`, `tone?` | 指标卡；`value` 未提供时显示 `—` |
+| `DataCard` | `src/components/common/DataCard.vue` | — | 内容卡片容器 |
+| `DataTable` | `src/components/common/DataTable.vue` | `columns`, `data` | 通用表格 |
+| `FilterPanel` | `src/components/common/FilterPanel.vue` | — | 筛选条容器 |
+| `SearchBar` | `src/components/common/SearchBar.vue` | `placeholder?` | 搜索输入条 |
+| `EmptyState` | `src/components/common/EmptyState.vue` | `message`, `description?` | 空态 |
+| `LoadingState` | `src/components/common/LoadingState.vue` | `message?` | 加载态 |
+| `ErrorState` | `src/components/common/ErrorState.vue` | `message`, `description?` | 错误态 + 重试 |
+| `ConfirmDialog` | `src/components/common/ConfirmDialog.vue` | `show`, `title`, `content`, `loading?` | 危险操作二次确认 |
+| `Pagination` | `src/components/common/Pagination.vue` | `page`, `pageSize`, `total` | 分页器 |
+| `ProgressIndicator` | `src/components/common/ProgressIndicator.vue` | `current`, `total`, `label?` | 进度条 |
+| `QuestionCard` | `src/components/question/QuestionCard.vue` | `question`, `state?` | 题目卡片 |
+| `AnswerOption` | `src/components/question/AnswerOption.vue` | `optionKey`, `content`, `state`, `disabled?` | 选项，normal/selected/correct/wrong 四态 |
+| `AnswerSheet` | `src/components/exam/AnswerSheet.vue` | `total`, `answered`, `marked`, `current` | 答题卡 |
+| `CountdownTimer` | `src/components/exam/CountdownTimer.vue` | `remainingSeconds` | 考试倒计时 |
+| `KnowledgeCardView` | `src/components/knowledge/KnowledgeCardView.vue` | `card` | 知识卡 |
 | `useChart` | `src/composables/useChart.ts` | — | ECharts 实例挂载、resize、销毁 |
 
 ### 使用约定
 
-- 任何异步区块必须包在 `StatePanel` 内，按 `loading → error → empty → 内容` 的顺序渲染，禁止用假数据占位。
+- 任何异步区块必须具备 loading / error / empty / 数据四态（用 `LoadingState`、`ErrorState`、`EmptyState` 承载），禁止用假数据占位。
 - 指标卡固定四列：`grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4`。
 - 图表必须自适应容器宽度；容器需有确定高度（建议 `260px`），并在 `onUnmounted` 销毁实例。
 
 ## 3. 页面结构
 
-学习端（`LearningLayout.vue`，路由 `/`）：
+学习端（`UserLayout.vue`，路由 `/`）：
 
 | 路由 | 视图 | 关键内容 |
 | --- | --- | --- |
-| `/` | `views/dashboard/Dashboard.vue` | 欢迎区、四张统计卡、答题趋势、模块正确率、最近练习/错题 |
-| `/questions` | `views/questions/QuestionBank.vue` | 关键词/年份/地区/模块筛选、分页列表 |
-| `/questions/:qid` | `views/questions/QuestionDetail.vue` | 题干、选项、官方答案与解析、知识点、收藏/标记 |
-| `/practice` | `views/practice/Practice.vue` | 会话创建、逐题作答、自动保存、交卷 |
-| `/exams` | `views/exams/ExamCenter.vue` | 试卷选择、计时、答题卡、交卷报告 |
-| `/wrong` | `views/wrong/WrongBook.vue` | 错题列表、按模块/考点筛选、重做 |
-| `/knowledge` | `views/knowledge/KnowledgeCenter.vue` | 考点树、知识卡、关联考点 |
-| `/ai` | `views/ai/AITutor.vue` | 提问、来源引用、免责声明 |
-| `/statistics` | `views/statistics/Statistics.vue` | 趋势、模块分布、正确率对比 |
-| `/profile` | `views/profile/Profile.vue` | 学习计划、历史记录、账号 |
+| `/` | `views/dashboard/DashboardView.vue` | 欢迎区、四张统计卡、答题趋势、模块正确率、最近练习/错题 |
+| `/questions` | `views/question-bank/QuestionBankView.vue` | 关键词/年份/地区/模块筛选、分页列表 |
+| `/questions/:id` | `views/question-bank/QuestionDetailView.vue` | 题干、选项、官方答案与解析、知识点、收藏/标记 |
+| `/practice` | `views/practice/PracticeStartView.vue` | 会话创建（范围/模块/数量） |
+| `/practice/:sessionId` | `views/practice/PracticeSessionView.vue` | 三栏逐题作答、防抖自动保存、交卷 |
+| `/practice/:sessionId/analysis/:recordId` | `views/analysis/AnalysisView.vue` | 官方解析 / AI 讲解 / 最快解法 / 考点知识卡 / 易错点 / 同类真题 |
+| `/exams` | `views/exam/ExamConfigView.vue` | 试卷选择与考试配置 |
+| `/exams/:id` | `views/exam/ExamSessionView.vue` | 限时答题、倒计时、自动交卷 |
+| `/exams/:id/report` | `views/exam/ExamReportView.vue` | 正确率、模块/考点分布、逐题明细 |
+| `/wrong` | `views/wrong-book/WrongBookView.vue` | 错题列表、按模块/考点筛选、重做 |
+| `/favorites` | `views/wrong-book/FavoritesView.vue` | 收藏题目列表 |
+| `/knowledge` | `views/knowledge/KnowledgeView.vue` | 考点树、知识卡、关联考点 |
+| `/knowledge/:pointId` | `views/knowledge/KnowledgeCardView.vue` | 知识卡详情与关联题目 |
+| `/ai` | `views/ai-assistant/AiAssistantView.vue` | 提问、来源引用、免责声明 |
+| `/statistics` | `views/statistics/StatisticsView.vue` | 趋势、模块分布、正确率对比 |
+| `/profile` | `views/profile/ProfileView.vue` | 学习计划、历史记录、账号 |
 
-后台（`AdminLayout.vue`，路由 `/admin`）：`views/admin/AdminDashboard.vue`，含系统概览、同步状态、蒸馏队列、模型与 Prompt 配置入口。
+后台（`AdminLayout.vue`，路由 `/admin`）12 页：`views/admin/` 下的 `AdminDashboardView.vue`（系统概览）、`RepositoriesView.vue`（GitHub 仓库管理）、`AdminQuestionsView.vue`（题库管理）、`SyncView.vue`（题库同步）、`SyncHistoryView.vue`（更新历史）、`DistillationView.vue`（蒸馏队列/处理/审核）、`AdminKnowledgeView.vue`（考点管理）、`KnowledgeCardsView.vue`（知识卡审核）、`ModelsView.vue`（模型管理）、`PromptsView.vue`（Prompt 管理）、`LogsView.vue`（日志管理）、`SettingsView.vue`（系统设置）。
 
 ## 4. 交互规范
 

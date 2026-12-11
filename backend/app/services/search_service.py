@@ -29,33 +29,48 @@ def _match_expr(query: str) -> str:
     return " AND ".join('"' + part.replace('"', '""') + '"' for part in parts)
 
 
-def ensure_fts(engine: Engine) -> bool:
+def _ensure_fts_conn(conn) -> None:
+    """Create or repair the trigram FTS tables on an open connection."""
+    for name in ("question_fts", "knowledge_fts"):
+        definition = conn.execute(
+            text("SELECT sql FROM sqlite_master WHERE type='table' AND name=:name"),
+            {"name": name},
+        ).scalar()
+        if definition and "trigram" not in str(definition).lower():
+            # Existing legacy indexes used unicode61 and cannot match
+            # Chinese substrings; recreate with trigram tokenization.
+            conn.execute(text(f"DROP TABLE {name}"))
+    conn.execute(
+        text(
+            "CREATE VIRTUAL TABLE IF NOT EXISTS question_fts USING fts5("
+            "qid, module, second_level, stem, options, answer, explanation, material, "
+            "content='', tokenize='trigram')"
+        )
+    )
+    conn.execute(
+        text(
+            "CREATE VIRTUAL TABLE IF NOT EXISTS knowledge_fts USING fts5("
+            "card_id UNINDEXED, title, content, content='', tokenize='trigram')"
+        )
+    )
+
+
+def ensure_fts(target: Engine | Session) -> bool:
+    """Create the FTS indexes, accepting either an Engine or an open Session.
+
+    Passing the caller's Session is what makes this safe inside a write
+    transaction: opening a second connection to the same SQLite file while the
+    first one holds the write lock fails with "database is locked".
+    """
+    engine = target.get_bind() if isinstance(target, Session) else target
     if engine.dialect.name != "sqlite":
         return False
     try:
-        with engine.begin() as conn:
-            for name in ("question_fts", "knowledge_fts"):
-                definition = conn.execute(
-                    text("SELECT sql FROM sqlite_master WHERE type='table' AND name=:name"),
-                    {"name": name},
-                ).scalar()
-                if definition and "trigram" not in str(definition).lower():
-                    # Existing legacy indexes used unicode61 and cannot match
-                    # Chinese substrings; recreate with trigram tokenization.
-                    conn.execute(text(f"DROP TABLE {name}"))
-            conn.execute(
-                text(
-                    "CREATE VIRTUAL TABLE IF NOT EXISTS question_fts USING fts5("
-                    "qid, module, second_level, stem, options, answer, explanation, material, "
-                    "content='', tokenize='trigram')"
-                )
-            )
-            conn.execute(
-                text(
-                    "CREATE VIRTUAL TABLE IF NOT EXISTS knowledge_fts USING fts5("
-                    "card_id UNINDEXED, title, content, content='', tokenize='trigram')"
-                )
-            )
+        if isinstance(target, Session):
+            _ensure_fts_conn(target.connection())
+        else:
+            with target.begin() as conn:
+                _ensure_fts_conn(conn)
         return True
     except Exception:
         return False
@@ -97,28 +112,19 @@ def rebuild_index(db: Session) -> dict[str, Any]:
 
 
 def rebuild_fts(db: Session) -> dict[str, Any]:
-    """Drop and recreate the FTS indexes, then refill them from source tables."""
-    from app.database import engine
+    """Drop and recreate the FTS indexes, then refill them from source tables.
 
-    if not ensure_fts(engine):
+    Runs on the caller's connection on purpose. Publishing rebuilds the index
+    inside its own transaction; opening a separate engine connection there
+    made SQLite raise "database is locked" (DROP TABLE question_fts).
+    """
+    conn = db.connection()
+    if not ensure_fts(db):
         return {"enabled": False, "question_fts": 0, "knowledge_fts": 0}
-    with engine.begin() as conn:
-        # FTS5 contentless tables cannot be emptied with DELETE; recreate them.
-        for name in ("question_fts", "knowledge_fts"):
-            conn.execute(text(f"DROP TABLE IF EXISTS {name}"))
-        conn.execute(
-            text(
-                "CREATE VIRTUAL TABLE question_fts USING fts5("
-                "qid, module, second_level, stem, options, answer, explanation, material, "
-                "content='', tokenize='trigram')"
-            )
-        )
-        conn.execute(
-            text(
-                "CREATE VIRTUAL TABLE knowledge_fts USING fts5("
-                "card_id UNINDEXED, title, content, content='', tokenize='trigram')"
-            )
-        )
+    # FTS5 contentless tables cannot be emptied with DELETE; recreate them.
+    for name in ("question_fts", "knowledge_fts"):
+        conn.execute(text(f"DROP TABLE IF EXISTS {name}"))
+    _ensure_fts_conn(conn)
     rows = db.execute(
         select(
             Question.id,

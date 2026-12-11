@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "tree",
+  "quality": "showcase",
+  "specification": {
+    "path": "D:\\deepseek-chat\\.archify\\tree-xingce-pages-20261210\\candidate.json",
+    "sha256": "f92e36d734219d8d65d3ad5ed2c51260352e23a764d59b7b7c7be548d490d0ef",
+    "bytes": 3267
+  },
+  "artifact": {
+    "path": "D:\\deepseek-chat\\xingce-ai\\docs\\design\\diagrams\\page-funnel.html",
+    "sha256": "932f8eb319628273151b5b6c81802089c2acdc2ded25e7dca21d0b3f63e5f388",
+    "bytes": 961932
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "D:\\deepseek-chat\\xingce-ai\\docs\\design\\diagrams\\page-funnel.finalize.json",
+    "summaryReceipt": "D:\\deepseek-chat\\xingce-ai\\docs\\design\\diagrams\\page-funnel.finalize-summary.json",
+    "browserCheckReceipt": "D:\\deepseek-chat\\xingce-ai\\docs\\design\\diagrams\\page-funnel.browser-check.json"
+  },
+  "update": {
+    "status": "update_available",
+    "installedVersion": "3.3.0",
+    "availableVersion": "3.3.5",
+    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
+    "severity": "normal",
+    "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
+    "checkedAt": "2026-12-10T07:59:03.431Z",
+    "source": "cache",
+    "noticeRequired": true,
+    "noticeText": "Archify update: 3.3.0 → 3.3.5. A previous check at 2026-12-10T07:59:03.431Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
+    "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 3025,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

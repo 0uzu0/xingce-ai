@@ -1,4 +1,4 @@
-﻿# Python
+# Python
 __pycache__/
 *.py[cod]
 .venv/
@@ -44,3 +44,18 @@ pytest-of-*/
 backend/xingce-dbg-*/
 backend/xingce-*/
 backend/.pytest-tmp/
+.pytest-tmp/
+backend/tmp*/
+.tmp_*
+.tc*.txt
+
+# pip leftovers
+pip-build-tracker-*/
+pip-ephem-wheel-cache-*/
+pip-install-*/.tmp-build/
+
+backend/xingce-http-*/
+backend/.tmp_*
+backend/smoke*.db
+backend/.tmp_*.db
+

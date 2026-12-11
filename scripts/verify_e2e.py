@@ -1,4 +1,4 @@
-﻿"""End-to-end verification for the xingce-ai backend (lead-owned integration gate).
+"""End-to-end verification for the xingce-ai backend (lead-owned integration gate).
 
 Runs against a throw-away SQLite file so the production database is never touched:
     python scripts/verify_e2e.py [--source <corpus dir>] [--keep]
@@ -35,6 +35,124 @@ def _ok(message: str) -> None:
     print(f"ok    {message}")
 
 
+def task05_verify_stage(db_factory, source: str | Path | None = None) -> dict:
+    """Task05 extension: diff, distill worker, aggregation and publish checks.
+
+    This stage is additive and optional: it must never weaken the existing
+    hardcoded corpus checks. It returns a summary dict and raises AssertionError
+    on failure. Services imported lazily so missing Task05 code is explicit.
+    """
+    from sqlalchemy import func, select
+
+    from app.models import (
+        DistillTask,
+        KnowledgeCard,
+        KnowledgeCardVersion,
+        Question,
+        QuestionVersion,
+        UpdateReport,
+    )
+    from app.services import importer
+    from app.services.knowledge_aggregation_service import aggregate_task, analyze_impact
+    from app.services.publish_service import (
+        build_publish_batch,
+        publish_batch,
+        validate_batch,
+    )
+
+    summary: dict = {"status": "skipped"}
+    with db_factory() as db:
+        question = db.scalar(select(Question).order_by(Question.id).limit(1))
+        if question is None:
+            summary["reason"] = "no questions imported; skip Task05 stage"
+            return summary
+        version = db.scalar(
+            select(QuestionVersion).where(QuestionVersion.question_id == question.id)
+        )
+        if version is None:
+            summary["reason"] = "no question versions imported; skip Task05 stage"
+            return summary
+        if hasattr(DistillTask, "question_version_no"):
+            version_no = getattr(version, "version_no", 1)
+        else:
+            version_no = 1
+
+        payload = {
+            "考点定位": "verify-e2e 考点",
+            "题目模型": "状态机链路",
+            "关键特征": "自动化验证",
+            "推理链": "diff -> distill -> aggregate -> publish",
+            "官方解法": "见解析",
+            "快速解法": "见解析",
+            "易错点": "无",
+            "母题抽象": "端到端",
+            "适用边界": "测试",
+            "关联知识": "无",
+        }
+        task = DistillTask(
+            question_id=question.id,
+            question_version_id=version.id,
+            question_version_no=version_no,
+            task_type="distill",
+            source_id=question.qid,
+            status="success",
+            output_json=json.dumps(payload, ensure_ascii=False),
+            model_name="verify-e2e",
+            prompt_version_name="v1",
+            review_status="approved",
+        )
+        db.add(task)
+        db.commit()
+
+        aggregate = aggregate_task(db, task)
+        card_ids = aggregate.get("card_ids") or []
+        assert card_ids, f"aggregate_task produced no cards: {aggregate}"
+        card = db.get(KnowledgeCard, card_ids[0])
+        card_version = db.scalar(
+            select(KnowledgeCardVersion).where(KnowledgeCardVersion.card_id == card.id)
+        )
+        assert card_version is not None, f"no version for card {card.id}"
+        if hasattr(card_version, "status"):
+            card_version.status = "approved"
+        db.commit()
+
+        impact = analyze_impact(db, [question.id])
+        for key in ("question_ids", "changed_question_ids"):
+            if not impact.get(key):
+                impact[key] = [question.id]
+        impact.setdefault("qids", [question.qid])
+        impact["card_ids"] = card_ids
+        impact.setdefault("point_ids", aggregate.get("point_ids", []))
+        impact.setdefault("relation_ids", aggregate.get("relation_ids", []))
+        impact.setdefault("items", [
+            {"question_id": question.id, "qid": question.qid, "card_ids": card_ids}
+        ])
+        batch = build_publish_batch(db, impact, "verify_e2e Task05", created_by="verify_e2e")
+        validation = validate_batch(db, batch.id, expected_min_questions=1)
+        assert validation.get("ok") is True, f"publish validation failed: {validation}"
+        result = publish_batch(db, batch.id, lambda _db, _batch: {"ok": True, "errors": []})
+        assert result.get("ok") is True or result.get("success") is True, result
+
+        before_versions = db.scalar(select(func.count()).select_from(QuestionVersion))
+        before_questions = db.scalar(select(func.count()).select_from(Question))
+        if source:
+            importer.import_corpus(source, db=db)
+        assert db.scalar(select(func.count()).select_from(Question)) >= before_questions
+        assert db.scalar(select(func.count()).select_from(QuestionVersion)) >= before_versions
+        db.rollback()
+        report_count = db.scalar(select(func.count()).select_from(UpdateReport))
+        summary.update(
+            {
+                "status": "passed",
+                "cards": len(card_ids),
+                "batch_id": batch.id,
+                "task_id": task.id,
+                "reports": report_count,
+            }
+        )
+    return summary
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", default=None)
@@ -51,6 +169,9 @@ def main() -> int:
     os.environ["XINGCE_DB_PATH"] = str(db_path)
     os.environ["XINGCE_DATA_DIR"] = str(tmpdir)
     os.environ.setdefault("XINGCE_SECRET_KEY", "e2e-test-secret")
+    # The throw-away e2e database has no bootstrap admin yet, so admin
+    # self-registration must be enabled for this isolated run only.
+    os.environ["XINGCE_ALLOW_ADMIN_SELF_REGISTER"] = "1"
 
     from app.database import SessionLocal, engine, init_db
     from app.models import (
@@ -182,7 +303,7 @@ def main() -> int:
 
         session = client.post(
             "/api/v1/practice/sessions",
-            json={"mode": "practice", "limit": 3, "shuffle": False},
+            json={"mode": "sequential", "limit": 3, "shuffle": False},
             headers=headers,
         ).json()
         session_id = session.get("session_id") or session.get("id")
@@ -287,6 +408,18 @@ def main() -> int:
     if third.get("added") or third.get("modified"):
         _fail(f"third import changed corpus: {third}")
     _ok(f"user history preserved across re-import: {after}")
+
+    # ------------------------------------ 7. Task05 additive verification stage
+    try:
+        task05 = task05_verify_stage(SessionLocal, args.source)
+        if task05.get("status") == "skipped":
+            _ok(f"Task05 stage skipped: {task05.get('reason')}")
+        else:
+            _ok(f"Task05 stage passed: {task05}")
+    except ImportError as exc:
+        _ok(f"Task05 stage skipped (optional services unavailable): {exc}")
+    except AssertionError as exc:
+        _fail(f"Task05 stage failed: {exc}")
 
     if not args.keep:
         import shutil

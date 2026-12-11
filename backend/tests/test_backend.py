@@ -40,6 +40,9 @@ def isolated_db(monkeypatch):
     TestSession = sessionmaker(bind=engine, autoflush=False, autocommit=False)
     session = TestSession()
     app.dependency_overrides[get_db] = lambda: session
+    from app.deps import get_session_factory
+
+    app.dependency_overrides[get_session_factory] = lambda: TestSession
     import app.database as database_module
     import app.deps as deps_module
     monkeypatch.setattr(deps_module, "get_db", lambda: iter([session]))

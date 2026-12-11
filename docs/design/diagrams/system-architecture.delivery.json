@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "de0f2081-e925-4b27-bbc3-cca3cd021953",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "D:\\deepseek-chat\\.archify\\architecture-xingce-system-20261210-155800\\candidate.json",
+  "output": "D:\\deepseek-chat\\xingce-ai\\docs\\design\\diagrams\\system-architecture.html",
+  "specification": {
+    "sha256": "1b04949c292f262c55047694046c683752c7bb3887ba1e0d89ea9eb35ec12f3e",
+    "bytes": 3738
+  },
+  "artifact": {
+    "sha256": "21d9c04347201124ff117ff82d71564af5ea68c7bd4c499b0125a67135a87b9f",
+    "bytes": 937785
+  }
+}

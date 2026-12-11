@@ -5,7 +5,7 @@ from typing import Annotated, Iterator
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.database import get_db
 from app.services.auth_service import decode_access_token
@@ -28,6 +28,22 @@ def _db_session() -> Iterator[Session]:
 
 
 DbSession = Annotated[Session, Depends(_db_session)]
+
+
+def get_session_factory() -> sessionmaker:
+    """Session factory for background jobs (Task-06).
+
+    Background tasks outlive the request-scoped session, so they open their
+    own session. The dependency indirection keeps tests in control: fixtures
+    override it with the throw-away test sessionmaker instead of the real one,
+    so background work can never touch the production database.
+    """
+    from app.database import SessionLocal
+
+    return SessionLocal
+
+
+SessionMakerDep = Annotated[sessionmaker, Depends(get_session_factory)]
 
 
 def _unauthorized() -> HTTPException:

@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>设计图稿 · 学习首页 · 行测智学</title>
+<style>
+/* ==========================================================================
+   行测智学 · 高保真页面图稿（单文件内联样式，离线可打开）
+   设计变量来源：frontend/src/assets/tokens.css + docs/design/product-design-v1.md §3.1
+   本文件不对应任何运行时依赖，仅为设计交付物。
+   ========================================================================== */
+:root{
+  --brand:#2563EB;          /* 主色：主按钮、链接、选中态、进度 */
+  --brand-soft:#EFF6FF;     /* 主色浅底：选中行背景、标签底色 */
+  --brand-dark:#1D4ED8;
+  --success:#16A34A;        /* 答对、完成、健康 */
+  --success-soft:#F0FDF4;
+  --warning:#F59E0B;        /* 待复习、待审核、中等难度 */
+  --warning-soft:#FFFBEB;
+  --error:#EF4444;          /* 答错、失败、高难度 */
+  --error-soft:#FEF2F2;
+  --page-bg:#F5F7FB;        /* 页面背景 */
+  --card-bg:#FFFFFF;        /* 卡片背景 */
+  --ink:#1E293B;            /* 主文字 */
+  --muted:#64748B;          /* 次级文字 */
+  --border:#E2E8F0;         /* 边框、分隔线 */
+  --sidebar-w:230px;        /* 左侧导航 */
+  --header-h:64px;          /* 顶部导航 */
+  --content-max:1440px;     /* 页面内容最大宽度 */
+  --radius-lg:14px;         /* 大卡片（页面级区块） */
+  --radius-md:10px;         /* 普通卡片 */
+  --radius-sm:8px;          /* 输入框与按钮 */
+  --shadow-card:0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.04);
+  --note-h:38px;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:var(--page-bg);
+  color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  font-size:14px;line-height:1.55;
+  padding-top:var(--note-h);
+}
+h1,h2,h3,h4,p,ul,ol,figure{margin:0;}
+ul,ol{padding:0;list-style:none;}
+button{font:inherit;color:inherit;}
+
+/* ---------- 顶部说明条（设计稿标识，非产品界面） ---------- */
+.mock-note{
+  position:fixed;inset:0 0 auto 0;height:var(--note-h);z-index:80;
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:0 20px;background:#F8FAFC;border-bottom:1px solid var(--border);
+  font-size:12px;color:var(--muted);
+}
+.mock-note b{color:var(--ink);font-weight:600;}
+.mock-note .note-tag{
+  display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:var(--radius-sm);
+  background:var(--brand-soft);color:var(--brand);font-weight:600;margin-right:8px;
+}
+.mock-note .note-right{display:flex;align-items:center;gap:14px;white-space:nowrap;}
+
+/* ---------- 骨架：侧栏 + 主区 ---------- */
+.shell{display:flex;min-height:calc(100vh - var(--note-h));}
+.sidebar{
+  position:fixed;top:var(--note-h);bottom:0;left:0;width:var(--sidebar-w);
+  background:var(--card-bg);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.brand{display:flex;align-items:center;gap:10px;padding:16px;}
+.brand-logo{
+  width:32px;height:32px;border-radius:var(--radius-sm);background:var(--brand);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex:none;
+}
+.brand-name{font-size:16px;font-weight:700;color:var(--ink);}
+.brand-sub{font-size:11px;color:var(--muted);margin-top:-2px;}
+.nav{flex:1;min-height:0;overflow-y:auto;padding:0 8px 8px;}
+.nav-label{font-size:11px;color:var(--muted);padding:12px 10px 6px;letter-spacing:.04em;}
+.nav-item{
+  display:flex;align-items:center;gap:10px;height:38px;padding:0 10px;margin-bottom:2px;
+  border-radius:var(--radius-sm);color:var(--muted);font-size:14px;font-weight:500;cursor:default;
+}
+.nav-item svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
+.nav-item:hover{background:#F8FAFC;color:var(--ink);}
+.nav-item.active{background:var(--brand-soft);color:var(--brand);font-weight:600;}
+.nav-item .nav-count{
+  margin-left:auto;font-size:11px;font-weight:600;background:var(--error-soft);color:var(--error);
+  border-radius:999px;padding:0 6px;height:18px;display:flex;align-items:center;
+}
+.sidebar-foot{border-top:1px solid var(--border);padding:8px;}
+.sidebar-foot .nav-item{height:36px;}
+
+.main{flex:1;min-width:0;margin-left:var(--sidebar-w);display:flex;flex-direction:column;}
+
+/* ---------- 顶部导航 AppHeader ---------- */
+.topbar{
+  position:sticky;top:var(--note-h);z-index:40;height:var(--header-h);flex:none;
+  background:var(--card-bg);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 24px;
+}
+.crumb{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);min-width:0;}
+.crumb .sep{color:#CBD5E1;}
+.crumb .cur{color:var(--ink);font-weight:600;}
+.topbar-right{display:flex;align-items:center;gap:14px;flex:none;}
+.search{
+  display:flex;align-items:center;gap:8px;height:34px;width:260px;padding:0 10px;
+  border:1px solid var(--border);border-radius:var(--radius-sm);background:#F8FAFC;color:var(--muted);font-size:13px;
+}
+.search svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;flex:none;}
+.sync{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--success);box-shadow:0 0 0 3px var(--success-soft);}
+.avatar{
+  width:32px;height:32px;border-radius:50%;background:var(--brand);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;
+}
+.user-chip{display:flex;align-items:center;gap:8px;padding:2px 4px 2px 2px;border-radius:var(--radius-sm);}
+
+/* ---------- 内容区 ---------- */
+.content{max-width:var(--content-max);width:100%;margin:0 auto;padding:24px;}
+.page-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:20px;}
+.page-title{font-size:24px;font-weight:700;line-height:1.2;color:var(--ink);}
+.page-sub{margin-top:6px;font-size:14px;color:var(--muted);}
+.page-actions{display:flex;align-items:center;gap:8px;}
+
+/* ---------- 卡片 ---------- */
+.card{background:var(--card-bg);border:1px solid var(--border);border-radius:var(--radius-md);box-shadow:var(--shadow-card);}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--border);}
+.card-title{font-size:16px;font-weight:700;color:var(--ink);}
+.card-desc{font-size:12px;color:var(--muted);margin-top:2px;}
+.card-body{padding:20px;}
+.card-body.tight{padding:12px;}
+.section-title{font-size:16px;font-weight:700;color:var(--ink);margin-bottom:12px;}
+
+/* ---------- 按钮 ---------- */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 14px;
+  border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--card-bg);color:var(--ink);
+  font-size:13px;font-weight:500;cursor:default;white-space:nowrap;
+}
+.btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8;flex:none;}
+.btn-primary{background:var(--brand);border-color:var(--brand);color:#fff;}
+.btn-primary:hover{background:var(--brand-dark);border-color:var(--brand-dark);}
+.btn-soft{background:var(--brand-soft);border-color:#BFDBFE;color:var(--brand);}
+.btn-ghost{background:transparent;border-color:transparent;color:var(--brand);}
+.btn-ghost:hover{background:var(--brand-soft);}
+.btn-sm{height:26px;padding:0 10px;font-size:12px;}
+.btn-xs{height:24px;padding:0 8px;font-size:12px;border-radius:6px;}
+.btn:disabled,.btn.disabled{opacity:.55;cursor:not-allowed;}
+
+/* ---------- 标签 ---------- */
+.tag{
+  display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;
+  font-size:12px;font-weight:500;border:1px solid transparent;white-space:nowrap;
+}
+.tag-info{background:#F1F5F9;color:var(--muted);border-color:#E2E8F0;}
+.tag-brand{background:var(--brand-soft);color:var(--brand);}
+.tag-success{background:var(--success-soft);color:var(--success);}
+.tag-warning{background:var(--warning-soft);color:var(--warning);}
+.tag-error{background:var(--error-soft);color:var(--error);}
+.tag-outline{border-color:var(--border);color:var(--muted);background:var(--card-bg);}
+.tag-state{background:#F8FAFC;border:1px dashed #CBD5E1;color:#94A3B8;font-size:11px;font-weight:600;letter-spacing:.03em;}
+
+/* ---------- 统计卡 StatCard ---------- */
+.stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;}
+.stat{
+  position:relative;overflow:hidden;background:var(--card-bg);border:1px solid var(--border);
+  border-radius:var(--radius-md);box-shadow:var(--shadow-card);padding:20px;
+}
+.stat .bar{position:absolute;top:0;bottom:0;left:0;width:4px;}
+.stat .inner{padding-left:8px;}
+.stat-label{font-size:12px;font-weight:500;color:var(--muted);}
+.stat-value{margin-top:8px;font-size:24px;font-weight:700;line-height:1;color:var(--ink);}
+.stat-hint{margin-top:8px;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;}
+.stat-hint i{width:6px;height:6px;border-radius:50%;display:inline-block;}
+
+/* ---------- 网格 ---------- */
+.grid-2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;}
+.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;}
+.grid-main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px;}
+.grid-side{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;}
+.stack{display:flex;flex-direction:column;gap:16px;}
+.row{display:flex;align-items:center;gap:8px;}
+.row-between{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.mt-16{margin-top:16px;}
+
+/* ---------- 图表 ---------- */
+.chart-box{width:100%;min-width:0;overflow:hidden;}
+.chart-box svg{width:100%;height:auto;display:block;}
+.legend{display:flex;align-items:center;gap:16px;font-size:12px;color:var(--muted);}
+.legend span{display:inline-flex;align-items:center;gap:6px;}
+.legend i{width:14px;height:3px;border-radius:2px;display:inline-block;}
+.legend i.sq{width:10px;height:10px;border-radius:3px;}
+.axis-text{font-size:11px;fill:#94A3B8;}
+.grid-line{stroke:#E2E8F0;stroke-width:1;}
+.axis-line{stroke:#CBD5E1;stroke-width:1;}
+
+/* ---------- 列表 ---------- */
+.list-item{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:10px 12px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--card-bg);
+}
+.list-item + .list-item{margin-top:8px;}
+.list-item.hoverable{background:#F8FAFC;border-color:transparent;}
+.list-item.hoverable:hover{background:var(--brand-soft);}
+.li-main{min-width:0;flex:1;}
+.li-title{font-size:14px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.li-meta{margin-top:3px;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+
+/* ---------- 知识卡 ---------- */
+.kcard{
+  display:flex;flex-direction:column;background:var(--card-bg);border:1px solid var(--border);
+  border-radius:var(--radius-md);box-shadow:var(--shadow-card);padding:20px;height:100%;
+}
+.kcard-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:8px;}
+.kcard-title{font-size:16px;font-weight:700;color:var(--ink);flex:1;min-width:0;}
+.kcard-body{font-size:14px;line-height:1.7;color:var(--muted);flex:1;white-space:pre-line;}
+.kcard-foot{margin-top:14px;padding-top:12px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);}
+
+/* ---------- 空态 / 错误态 / 骨架屏 ---------- */
+.state-box{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:48px 16px;color:var(--muted);text-align:center;}
+.state-box svg{width:56px;height:56px;stroke:#CBD5E1;fill:none;stroke-width:1.4;}
+.state-text{font-size:14px;color:var(--muted);}
+.state-error .state-text{color:var(--error);}
+.skeleton{
+  background:linear-gradient(90deg,#EEF2F7 25%,#E2E8F0 37%,#EEF2F7 63%);
+  background-size:400% 100%;border-radius:var(--radius-sm);height:12px;
+}
+.sk-line{height:12px;margin-bottom:10px;}
+.sk-title{height:18px;width:46%;margin-bottom:14px;}
+.sk-block{height:220px;width:100%;border-radius:var(--radius-sm);}
+.sk-circle{width:34px;height:34px;border-radius:50%;}
+.sk-row{display:flex;align-items:center;gap:12px;margin-bottom:12px;}
+
+/* ---------- 提示条 ---------- */
+.alert{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:var(--radius-sm);font-size:13px;}
+.alert svg{width:16px;height:16px;flex:none;margin-top:2px;stroke:currentColor;fill:none;stroke-width:1.8;}
+.alert-info{background:var(--brand-soft);color:var(--brand-dark);}
+.alert-warning{background:var(--warning-soft);color:#B45309;}
+.alert-error{background:var(--error-soft);color:#B91C1C;}
+.alert-success{background:var(--success-soft);color:#15803D;}
+
+/* ---------- 表格 ---------- */
+.table{width:100%;border-collapse:collapse;font-size:13px;}
+.table th{
+  text-align:left;font-weight:600;color:var(--muted);font-size:12px;
+  padding:10px 12px;border-bottom:1px solid var(--border);background:#F8FAFC;white-space:nowrap;
+}
+.table td{padding:11px 12px;border-bottom:1px solid #F1F5F9;color:var(--ink);}
+.table tr:last-child td{border-bottom:none;}
+.table .num{font-variant-numeric:tabular-nums;}
+
+/* ---------- 进度条 ---------- */
+.progress{height:8px;border-radius:999px;background:#F1F5F9;overflow:hidden;}
+.progress > i{display:block;height:100%;border-radius:999px;background:var(--brand);}
+.progress-label{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:6px;}
+
+.quick-tile{
+  display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 10px;text-align:center;
+  border:1px solid var(--border);border-radius:var(--radius-md);background:var(--card-bg);color:var(--ink);
+  text-decoration:none;
+}
+.quick-tile:hover{border-color:#BFDBFE;background:var(--brand-soft);}
+.quick-tile svg{width:24px;height:24px;stroke:var(--brand);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
+.qt-title{font-size:13px;font-weight:600;}
+.qt-desc{font-size:11px;color:var(--muted);}
+
+/* ---------- 附录 ---------- */
+.appendix{margin-top:24px;}
+.appendix h2{font-size:16px;font-weight:700;color:var(--ink);margin-bottom:10px;}
+.appendix .card-body{padding:0;}
+.spec-table{width:100%;border-collapse:collapse;font-size:12.5px;}
+.spec-table th{background:#F8FAFC;color:var(--muted);font-weight:600;text-align:left;padding:9px 14px;border-bottom:1px solid var(--border);}
+.spec-table td{padding:9px 14px;border-bottom:1px solid #F1F5F9;color:var(--ink);vertical-align:top;}
+.spec-table tr:last-child td{border-bottom:none;}
+.spec-table code{background:#F1F5F9;border-radius:4px;padding:1px 5px;font-size:12px;color:#0F172A;font-family:Consolas,Menlo,monospace;}
+.notes-list{font-size:13px;color:var(--muted);line-height:1.9;padding:16px 20px;}
+.notes-list li{padding-left:16px;position:relative;}
+.notes-list li::before{content:"";position:absolute;left:0;top:10px;width:5px;height:5px;border-radius:50%;background:#CBD5E1;}
+.notes-list b{color:var(--ink);font-weight:600;}
+.swatch{
+  display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px;
+}
+.spec-table code{background:#F1F5F9;}
+</style>
+</head>
+<body>
+
+<!-- ===================== 顶部说明条（设计稿标识） ===================== -->
+<div class="mock-note">
+  <div>
+    <span class="note-tag">设计图稿</span>
+    <b>答题解析页</b> · 对应实现路径 <code>frontend/src/views/analysis/AnalysisView.vue</code> · 数值与题目均为设计示意数据
+  </div>
+  <div class="note-right">
+    <span>规范 <b>product-design-v1.md v1.0</b></span>
+    <span>设计变量 <b>tokens.css</b></span>
+    <span>单文件离线图稿 · 无外部资源</span>
+  </div>
+</div>
+
+<div class="shell">
+
+  <!-- ===================== 左侧固定侧栏 ===================== -->
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-logo">行</span>
+      <span>
+        <span class="brand-name">行测智学</span>
+        <span class="brand-sub" style="display:block;">AI 行测学习平台</span>
+      </span>
+    </div>
+    <nav class="nav">
+      <div class="nav-label">学习</div>
+      <div class="nav-item">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        学习首页
+      </div>
+      <div class="nav-item">
+        <svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 1 2-2h13"/></svg>
+        题库中心
+      </div>
+      <div class="nav-item active">
+        <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
+        专项练习
+      </div>
+      <div class="nav-item">
+        <svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5.9 1.2.9 1.9V16h5.2v-.2c0-.7.3-1.4.9-1.9A6 6 0 0 0 12 3z"/></svg>
+        模拟考试
+      </div>
+      <div class="nav-item">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16v.5"/></svg>
+        知识库
+      </div>
+      <div class="nav-item">
+        <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+        学习统计
+      </div>
+      <div class="nav-item">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 15.5v.5"/></svg>
+        错题本
+        <span class="nav-count">37</span>
+      </div>
+      <div class="nav-item">
+        <svg viewBox="0 0 24 24"><path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9 6.8 19.6l1-5.8-4.2-4.1 5.8-.8z"/></svg>
+        收藏夹
+      </div>
+      <div class="nav-item">
+        <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l.9-4.4A8 8 0 1 1 20 12z"/></svg>
+        AI 助手
+      </div>
+      <div class="nav-item">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+        个人中心
+      </div>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="nav-item">
+        <svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/></svg>
+        管理后台
+      </div>
+    </div>
+  </aside>
+
+  <!-- ===================== 右侧主内容区 ===================== -->
+  <div class="main">
+
+    <header class="topbar">
+      <div class="crumb">
+        <span>行测智学</span><span class="sep">/</span>
+        <span>专项练习</span><span class="sep">/</span>
+        <span>第 6 场</span><span class="sep">/</span>
+        <span class="cur">答题解析</span>
+      </div>
+      <div class="topbar-right">
+        <div class="search">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+          <span>搜索题目 / 考点</span>
+        </div>
+        <div class="sync"><span class="dot"></span>题库已同步 · 12,480 题</div>
+        <div class="user-chip">
+          <span class="avatar">行</span>
+          <svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:#94A3B8;fill:none;stroke-width:1.8;"><path d="m6 9 6 6 6-6"/></svg>
+        </div>
+      </div>
+    </header>
+
+    <main class="content">
+
+      <!-- ---------- PageHeader ---------- -->
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">答题解析</h1>
+          <p class="page-sub">qid 202310087 · 判断推理 / 逻辑判断 · 第 7 / 20 题</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-sm">返回练习</button>
+        </div>
+      </div>
+
+      <!-- ---------- 左右题切换 ---------- -->
+      <div class="row" style="margin-bottom:16px;">
+        <button class="btn btn-sm">上一题</button>
+        <span style="font-size:12px;color:var(--muted);">第 7 / 20 题</span>
+        <button class="btn btn-sm">下一题</button>
+      </div>
+
+      <!-- ---------- 结果摘要 ---------- -->
+      <section class="card" style="margin-bottom:16px;">
+        <div class="card-body" style="display:flex;flex-wrap:wrap;align-items:center;gap:32px 40px;padding:20px 24px;">
+          <div>
+            <p style="font-size:12px;color:var(--muted);">正确答案</p>
+            <p style="margin-top:6px;font-size:22px;font-weight:700;color:var(--ink);">B</p>
+          </div>
+          <div>
+            <p style="font-size:12px;color:var(--muted);">我的答案</p>
+            <p style="margin-top:6px;font-size:22px;font-weight:700;color:var(--ink);">A</p>
+          </div>
+          <div>
+            <p style="font-size:12px;color:var(--muted);">结果</p>
+            <p style="margin-top:8px;"><span class="tag tag-error">错误</span></p>
+          </div>
+          <div>
+            <p style="font-size:12px;color:var(--muted);">用时</p>
+            <p style="margin-top:6px;font-size:22px;font-weight:700;color:var(--ink);">约 68 秒</p>
+          </div>
+          <div>
+            <p style="font-size:12px;color:var(--muted);">模块 / 二级分类</p>
+            <p style="margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;">
+              <span class="tag tag-info">判断推理</span><span>逻辑判断</span>
+            </p>
+          </div>
+          <div>
+            <p style="font-size:12px;color:var(--muted);">难度</p>
+            <p style="margin-top:8px;"><span class="tag tag-warning">中等</span></p>
+          </div>
+        </div>
+      </section>
+
+      <div class="grid-main">
+
+        <!-- ---------- 题目区 ---------- -->
+        <section class="card" style="padding:20px;">
+          <h2 style="font-size:16px;font-weight:700;color:var(--ink);margin-bottom:14px;">题目</h2>
+          <p style="white-space:pre-line;line-height:1.8;font-size:14px;color:var(--ink);">
+            某单位有甲、乙、丙、丁四名员工参加业务培训，已知：
+            ①如果甲参加培训，则乙也参加；
+            ②只有丙参加培训，丁才参加；
+            ③乙和丙中至少有一人参加；
+            ④甲和丁不能同时参加。
+            根据上述条件，可以得出以下哪项一定为真？
+          </p>
+
+          <div style="margin-top:20px;display:flex;flex-direction:column;gap:10px;">
+            <!-- A：我的答案（错误） -->
+            <div style="display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border:1px solid #FECACA;border-radius:8px;background:var(--error-soft);">
+              <span style="flex:none;width:24px;height:24px;border-radius:6px;background:#FCA5A5;color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;">A</span>
+              <span style="flex:1;font-size:14px;color:var(--ink);line-height:1.6;">甲参加培训</span>
+              <span class="tag tag-error" style="flex:none;">我的选择</span>
+            </div>
+            <!-- B：正确答案 -->
+            <div style="display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border:1px solid #BBF7D0;border-radius:8px;background:var(--success-soft);">
+              <span style="flex:none;width:24px;height:24px;border-radius:6px;background:var(--success);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;">B</span>
+              <span style="flex:1;font-size:14px;color:var(--ink);line-height:1.6;">乙参加培训</span>
+              <span class="tag tag-success" style="flex:none;">正确答案</span>
+            </div>
+            <!-- C：普通态 -->
+            <div style="display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border:1px solid var(--border);border-radius:8px;background:var(--card-bg);">
+              <span style="flex:none;width:24px;height:24px;border-radius:6px;background:#F1F5F9;color:var(--muted);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;">C</span>
+              <span style="flex:1;font-size:14px;color:var(--ink);line-height:1.6;">丙不参加培训</span>
+            </div>
+            <!-- D：普通态 -->
+            <div style="display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border:1px solid var(--border);border-radius:8px;background:var(--card-bg);">
+              <span style="flex:none;width:24px;height:24px;border-radius:6px;background:#F1F5F9;color:var(--muted);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;">D</span>
+              <span style="flex:1;font-size:14px;color:var(--ink);line-height:1.6;">丁参加培训</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- ---------- 解析 Tab 区 ---------- -->
+        <section class="card" style="padding:20px;min-width:0;">
+          <!-- Tabs 头部 -->
+          <div style="display:flex;gap:0;border-bottom:1px solid var(--border);margin:-20px -20px 18px;padding:0 12px;overflow-x:auto;">
+            <span style="flex:none;padding:14px 14px 12px;font-size:14px;font-weight:600;color:var(--brand);border-bottom:2px solid var(--brand);">官方解析</span>
+            <span style="flex:none;padding:14px 14px 12px;font-size:14px;color:var(--muted);">AI 讲解</span>
+            <span style="flex:none;padding:14px 14px 12px;font-size:14px;color:var(--muted);">最快解法</span>
+            <span style="flex:none;padding:14px 14px 12px;font-size:14px;color:var(--muted);">考点知识卡</span>
+            <span style="flex:none;padding:14px 14px 12px;font-size:14px;color:var(--muted);">易错点</span>
+            <span style="flex:none;padding:14px 14px 12px;font-size:14px;color:var(--muted);">同类真题</span>
+          </div>
+
+          <!-- Tab 1：官方解析（激活） -->
+          <div>
+            <h3 style="font-size:14px;font-weight:700;color:var(--ink);margin-bottom:10px;">官方解析</h3>
+            <p style="white-space:pre-line;line-height:1.85;font-size:14px;color:var(--ink);">
+              由条件②「只有丙参加培训，丁才参加」可知：丁参加 → 丙参加。其逆否命题为：丙不参加 → 丁不参加。
+              由条件①可知：甲参加 → 乙参加。
+              由条件④可知：甲与丁不能同时参加。
+              假设乙不参加，由条件③「乙和丙中至少有一人参加」可得丙参加。此时丁是否参加无法确定，但甲若参加则由条件①得乙参加，与假设矛盾，因此甲不参加。由此可知乙参加培训必然为真。
+              故正确答案为 B。
+            </p>
+            <div class="alert alert-info" style="margin-top:18px;">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.5"/></svg>
+              <span>解析依据：充分条件与必要条件的逆否推理。来源：题库官方解析 · qid 202310087</span>
+            </div>
+          </div>
+
+          <!-- Tab 2：AI 讲解（未生成态 + Empty 示例） -->
+          <div style="margin-top:28px;padding-top:20px;border-top:1px dashed var(--border);">
+            <h3 style="font-size:14px;font-weight:700;color:var(--ink);margin-bottom:8px;">AI 讲解 <span class="tag tag-state">未生成</span></h3>
+            <p style="font-size:13px;color:var(--muted);line-height:1.7;">让 AI 分步讲解这道题的解题思路，帮助你理解考点与推导过程。</p>
+            <button class="btn btn-primary btn-sm" style="margin-top:12px;">生成讲解</button>
+          </div>
+
+          <!-- Tab 6：同类真题（含 Empty 态示例） -->
+          <div style="margin-top:28px;padding-top:20px;border-top:1px dashed var(--border);">
+            <h3 style="font-size:14px;font-weight:700;color:var(--ink);margin-bottom:8px;">同类真题</h3>
+            <div class="state-box Empty" style="padding:32px 16px;border:1px dashed var(--border);border-radius:10px;background:#FBFDFE;">
+              <svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 1 2-2h13"/></svg>
+              <div class="state-text" style="font-weight:600;color:var(--ink);">暂无同类真题</div>
+              <p style="font-size:12px;color:var(--muted);">题库中暂无同模块的其它题目，可前往题库中心浏览更多真题</p>
+              <button class="btn btn-sm" style="margin-top:4px;">去题库看看</button>
+            </div>
+          </div>
+
+          <!-- Tab 3：最快解法（提示态） -->
+          <div style="margin-top:28px;padding-top:20px;border-top:1px dashed var(--border);">
+            <h3 style="font-size:14px;font-weight:700;color:var(--ink);margin-bottom:8px;">最快解法</h3>
+            <div class="alert alert-warning">
+              <svg viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9v4M12 16v.5"/></svg>
+              <span style="flex:1;">解法要点尚未生成，题目蒸馏后才会提供结构化解法</span>
+              <button class="btn btn-sm" style="flex:none;">去蒸馏</button>
+            </div>
+          </div>
+
+          <!-- Tab 5：易错点（列表态） -->
+          <div style="margin-top:28px;padding-top:20px;border-top:1px dashed var(--border);">
+            <h3 style="font-size:14px;font-weight:700;color:var(--ink);margin-bottom:10px;">易错点</h3>
+            <div class="list-item">
+              <div class="li-main">
+                <p class="li-title">错误次数</p>
+                <p class="li-meta">最近错误时间：2026-12-08 21:14 · 备注：混淆了「只有…才…」的箭头方向</p>
+              </div>
+              <span class="tag tag-error">2 次</span>
+            </div>
+            <p style="margin-top:10px;font-size:12px;color:var(--muted);">累计错误 2 次，最近错误时间 2026-12-08 21:14</p>
+          </div>
+        </section>
+      </div>
+
+      <!-- ---------- 底部操作栏 ---------- -->
+      <section class="card" style="margin-top:16px;">
+        <div class="card-body row" style="padding:16px 20px;">
+          <button class="btn btn-primary btn-sm">加入错题重练</button>
+          <button class="btn btn-sm">问 AI</button>
+          <button class="btn btn-sm" style="color:var(--muted);">返回练习</button>
+        </div>
+      </section>
+
+      <!-- ---------- 附录：状态与结构说明 ---------- -->
+      <section class="appendix card">
+        <div class="card-body">
+          <h2>图稿结构与对应实现</h2>
+          <table class="spec-table">
+            <thead><tr><th>区块</th><th>对应 Vue 实现</th><th>状态示例</th></tr></thead>
+            <tbody>
+              <tr><td>结果摘要</td><td><code>DataCard</code> + <code>NTag</code>（正确答案 / 我的答案 / 结果 / 用时）</td><td>错误：答 A，正确 B</td></tr>
+              <tr><td>题目区</td><td><code>QuestionCard</code> + <code>AnswerOption</code></td><td>四态：normal / selected / correct / wrong</td></tr>
+              <tr><td>解析 Tabs</td><td><code>NTabs</code> / <code>NTabPane</code> ×6</td><td>官方解析 / AI 讲解 / 最快解法 / 考点知识卡 / 易错点 / 同类真题</td></tr>
+              <tr><td>空态示例</td><td><code>EmptyState</code></td><td>同类真题为空：「暂无同类真题」＋「去题库看看」CTA</td></tr>
+              <tr><td>底部操作</td><td><code>NButton</code> ×3</td><td>加入错题重练 / 问 AI / 返回练习</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+</body>
+</html>

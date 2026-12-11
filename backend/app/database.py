@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import logging
+import sqlite3
 from collections.abc import Iterator
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import DATABASE_URL, DB_PATH
@@ -13,22 +15,63 @@ from app.models import Base
 connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
 engine = create_engine(DATABASE_URL, connect_args=connect_args, future=True)
 
-if DATABASE_URL.startswith("sqlite"):
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
-    @event.listens_for(engine, "connect")
-    def _sqlite_pragmas(dbapi_connection, _connection_record) -> None:
-        cursor = dbapi_connection.cursor()
-        cursor.execute("PRAGMA foreign_keys=ON")
-        cursor.execute("PRAGMA journal_mode=WAL")
-        # Windows: SQLite's file-backed temp store can fail to create its
-        # scratch file ("unable to open database file") during long batch
-        # inserts such as the 8,418-row paper_questions import. Keeping the
-        # temp store in memory removes that failure mode and is safe for the
-        # dataset size involved.
+def _apply_environment_pragmas(dbapi_connection: sqlite3.Connection) -> None:
+    """Pragmas that every SQLite connection needs, whoever created the engine.
+
+    Windows: SQLite's file-backed temp store can fail to create its scratch
+    file ("unable to open database file") during long batch inserts such as
+    the 8,418-row paper_questions import, and also when an FTS5 virtual table
+    is dropped or rebuilt inside a transaction. Keeping the temp store in
+    memory removes that failure mode and is safe for the dataset size
+    involved. ``busy_timeout`` keeps concurrent writers waiting instead of
+    failing immediately.
+    """
+    cursor = dbapi_connection.cursor()
+    try:
         cursor.execute("PRAGMA temp_store=MEMORY")
         cursor.execute("PRAGMA busy_timeout=10000")
+    finally:
         cursor.close()
+
+
+def _apply_app_pragmas(dbapi_connection: sqlite3.Connection) -> None:
+    """Pragmas for the application database engine."""
+    cursor = dbapi_connection.cursor()
+    try:
+        cursor.execute("PRAGMA foreign_keys=ON")
+        try:
+            cursor.execute("PRAGMA journal_mode=WAL")
+        except sqlite3.Error:
+            # A read-only or network-hosted database cannot switch journal
+            # mode; the remaining pragmas are still worth applying.
+            pass
+    finally:
+        cursor.close()
+
+
+@event.listens_for(Engine, "connect")
+def _sqlite_environment_pragmas(dbapi_connection, _connection_record) -> None:
+    """Apply the environment pragmas to every engine, not just the app one.
+
+    Tests, the E2E verifier and maintenance scripts build their own engines;
+    without these pragmas they inherit SQLite's file-backed temp store and hit
+    "unable to open database file" on FTS5 DDL. Foreign-key enforcement and
+    WAL stay scoped to the application engine so auxiliary databases keep
+    their previous semantics.
+    """
+    if isinstance(dbapi_connection, sqlite3.Connection):
+        _apply_environment_pragmas(dbapi_connection)
+
+
+@event.listens_for(engine, "connect")
+def _sqlite_app_pragmas(dbapi_connection, _connection_record) -> None:
+    if isinstance(dbapi_connection, sqlite3.Connection):
+        _apply_app_pragmas(dbapi_connection)
+
+
+if DATABASE_URL.startswith("sqlite"):
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
 
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
@@ -39,6 +82,95 @@ def init_db() -> None:
     if DATABASE_URL.startswith("sqlite"):
         DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     Base.metadata.create_all(bind=engine)
+    reconcile_legacy_columns(engine)
+
+
+_SYNC_CHANGES_REBUILD = """
+CREATE TABLE sync_changes__reconciled (
+    id INTEGER NOT NULL,
+    sync_id INTEGER NOT NULL,
+    path TEXT NOT NULL,
+    change_type VARCHAR(32) NOT NULL,
+    status VARCHAR(32) NOT NULL,
+    detail_json JSON,
+    qid VARCHAR(64),
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    PRIMARY KEY (id),
+    FOREIGN KEY(sync_id) REFERENCES sync_history (id) ON DELETE CASCADE
+)
+"""
+
+_SYNC_CHANGES_COPY = """
+INSERT INTO sync_changes__reconciled
+    (id, sync_id, path, change_type, status, detail_json, qid, created_at)
+SELECT id, COALESCE(sync_id, history_id), path, change_type, status,
+       COALESCE(detail_json, details_json), qid, created_at
+FROM sync_changes
+"""
+
+_SYNC_CHANGES_INDEXES = (
+    "CREATE INDEX IF NOT EXISTS ix_sync_changes_sync_id ON sync_changes (sync_id)",
+    "CREATE INDEX IF NOT EXISTS ix_sync_changes_path ON sync_changes (path)",
+    "CREATE INDEX IF NOT EXISTS ix_sync_changes_change_type ON sync_changes (change_type)",
+    "CREATE INDEX IF NOT EXISTS ix_sync_changes_status ON sync_changes (status)",
+)
+
+
+def reconcile_legacy_columns(engine: Engine) -> bool:
+    """Heal databases whose table columns still use pre-rename names.
+
+    Older schemas created ``sync_changes.history_id`` / ``details_json`` as NOT
+    NULL columns; the current model writes ``sync_id`` / ``detail_json``. A
+    database that has both (a rename was additively applied) rejects every
+    ``SyncChange`` insert with ``NOT NULL constraint failed:
+    sync_changes.history_id``, which silently breaks all staging syncs. This
+    helper renames when only the legacy name exists and rebuilds the table when
+    both exist, preserving every row.
+
+    Returns:
+        True when a repair was performed.
+    """
+    if not DATABASE_URL.startswith("sqlite"):
+        return False
+    repaired = False
+    with engine.begin() as conn:
+        inspector_exists = conn.exec_driver_sql(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='sync_changes'"
+        ).fetchone()
+        if not inspector_exists:
+            return False
+        columns = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(sync_changes)")}
+        legacy = {"history_id", "details_json"}
+        modern = {"sync_id", "detail_json"}
+        if not legacy & columns:
+            return False
+        if legacy <= columns and not modern & columns:
+            # Pre-rename schema only: rename in place, keep indexes.
+            conn.exec_driver_sql(
+                "ALTER TABLE sync_changes RENAME COLUMN history_id TO sync_id"
+            )
+            conn.exec_driver_sql(
+                "ALTER TABLE sync_changes RENAME COLUMN details_json TO detail_json"
+            )
+            for statement in _SYNC_CHANGES_INDEXES:
+                conn.exec_driver_sql(statement)
+            repaired = True
+        else:
+            # Both families coexist (or a partial mixture): rebuild the table.
+            conn.exec_driver_sql(_SYNC_CHANGES_REBUILD)
+            conn.exec_driver_sql(_SYNC_CHANGES_COPY)
+            conn.exec_driver_sql("DROP TABLE sync_changes")
+            conn.exec_driver_sql("ALTER TABLE sync_changes__reconciled RENAME TO sync_changes")
+            for statement in _SYNC_CHANGES_INDEXES:
+                conn.exec_driver_sql(statement)
+            repaired = True
+    if repaired:
+        logging.getLogger("xingce.schema").info(
+            "reconciled legacy sync_changes columns",
+            extra={"table": "sync_changes"},
+        )
+    return repaired
+
 
 
 def get_db() -> Iterator[Session]:

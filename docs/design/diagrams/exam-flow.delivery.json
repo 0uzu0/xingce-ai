@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "7dd49acf-4e13-42c8-8f0b-45a279b60a4b",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "D:\\deepseek-chat\\.archify\\workflow-xingce-exam-20261210\\candidate.json",
+  "output": "D:\\deepseek-chat\\xingce-ai\\docs\\design\\diagrams\\exam-flow.html",
+  "specification": {
+    "sha256": "437654c39d57ee248d22cee1475407005a76140d7236608799042f3833d5ec61",
+    "bytes": 3238
+  },
+  "artifact": {
+    "sha256": "391f83ffc43abc58e3e83c3938442581f5bbc0a407faf1b0dc825e3bddb130f8",
+    "bytes": 932479
+  }
+}

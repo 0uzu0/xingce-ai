@@ -40,6 +40,27 @@ http.interceptors.request.use((config) => {
   return config
 })
 
+/**
+ * 401 处理器：登录态失效时清除本地 token 并跳转登录页。
+ * 由 `main.ts` 在应用启动时注册，避免 api 层直接依赖 router（循环引用）。
+ */
+let unauthorizedHandler: (() => void) | null = null
+
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler
+}
+
+http.interceptors.response.use(
+  (response) => response,
+  (error: unknown) => {
+    if (axios.isAxiosError(error) && error.response?.status === 401) {
+      setToken(null)
+      unauthorizedHandler?.()
+    }
+    return Promise.reject(error)
+  },
+)
+
 function normalise(error: unknown): ApiError {
   if (axios.isAxiosError(error)) {
     const status = error.response?.status

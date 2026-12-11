@@ -90,6 +90,11 @@ class SyncReport:
     protected: bool = True
     official_overwritten: bool = False
     blocked: bool = False
+    # ``base_commit`` is the commit the sync started from (the previously synced
+    # commit unless the caller pinned one); ``head_commit`` is the commit that is
+    # recorded for the import. Both are also persisted in ``summary_json``.
+    base_commit: str | None = None
+    head_commit: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -119,12 +124,29 @@ def sync_repository(
     repo: GithubRepository,
     local_path: Path | str | None = None,
     dry_run: bool = False,
+    *,
+    base_commit: str | None = None,
+    head_commit: str | None = None,
 ) -> SyncReport:
     """GitHub content is staged into a separate directory; official data is protected.
 
     Default branches of repositories marked `official` are refused outright.
     Staged imports are additive: existing official questions/papers are never
     deleted or overwritten by this service.
+
+    Args:
+        db: Active session; the caller owns commit/rollback.
+        repo: Repository row to synchronise.
+        local_path: Explicit staging directory; defaults to the staging path.
+        dry_run: Import nothing, only report what would happen.
+        base_commit: Commit the sync starts from; defaults to
+            ``repo.last_sync_commit``. Recorded in the report and history.
+        head_commit: Commit to record for this import. When supplied it is also
+            stored as ``repo.last_sync_commit`` (the working tree is *not*
+            rewritten, so a pinned commit never damages the staging copy).
+
+    Returns:
+        The sync report with ``base_commit``/``head_commit`` filled in.
     """
     if repo.branch in MAIN_BRANCHES and repo.role.lower() == "official":
         report = SyncReport(
@@ -134,10 +156,13 @@ def sync_repository(
             changes=[],
             protected=True,
             blocked=True,
+            base_commit=base_commit or repo.last_sync_commit,
+            head_commit=repo.last_sync_commit,
         )
         history = SyncHistory(
             repository_id=repo.id,
             status="blocked",
+            commit_sha=repo.last_sync_commit,
             started_at=datetime.now(),
             finished_at=datetime.now(),
             summary_json=report.as_dict(),
@@ -176,14 +201,20 @@ def sync_repository(
                 }
             )
             repo.last_sync_at = datetime.now()
+        resolved_head = head_commit or repo.last_sync_commit
+        if head_commit:
+            repo.last_sync_commit = head_commit
         report = SyncReport(
             repository=repo.full_name,
             branch=repo.branch,
-            commit=repo.last_sync_commit,
+            commit=resolved_head,
             changes=changes,
             protected=True,
             official_overwritten=False,
+            base_commit=base_commit or repo.last_sync_commit,
+            head_commit=resolved_head,
         )
+        history.commit_sha = resolved_head
         history.status = "success" if not dry_run else "dry_run"
         history.summary_json = report.as_dict()
         history.finished_at = datetime.now()

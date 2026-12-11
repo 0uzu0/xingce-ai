@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from datetime import datetime, timezone
 from typing import Any
 
@@ -21,7 +22,7 @@ class JsonFormatter(logging.Formatter):
             payload["exception"] = self.formatException(record.exc_info)
         extra = getattr(record, "context", None)
         if extra:
-            payload["context"] = extra
+            payload["context"] = redact_sensitive(extra)
         return json.dumps(payload, ensure_ascii=False)
 
 
@@ -35,6 +36,29 @@ def configure_logging(level: str = "INFO") -> None:
         root.handlers = [handler]
 
 
+SENSITIVE_KEYWORDS = ("password", "token", "api_key", "secret", "authorization")
+REDACTED = "***"
+
+
+def redact_sensitive(value: Any) -> Any:
+    """Recursively mask secrets in log context values."""
+    if isinstance(value, dict):
+        return {
+            key: REDACTED if any(word in str(key).lower() for word in SENSITIVE_KEYWORDS) else redact_sensitive(item)
+            for key, item in value.items()
+        }
+    if isinstance(value, (list, tuple)):
+        return [redact_sensitive(item) for item in value]
+    if isinstance(value, str) and any(word in value.lower() for word in SENSITIVE_KEYWORDS):
+        # Mask Authorization-style header values and explicit key=value pairs.
+        return re.sub(
+            r"(?i)(authorization|password|token|api_key|secret)(\s*[:=]\s*|\s+)([^\s,;]+)",
+            lambda m: f"{m.group(1)}{m.group(2)}{REDACTED}",
+            value,
+        )
+    return value
+
+
 def log_event(
     level: str,
     message: str,
@@ -42,9 +66,10 @@ def log_event(
     logger_name: str = "xingce",
     **context: Any,
 ) -> None:
+    safe_context = redact_sensitive(context)
     logger = logging.getLogger(logger_name)
     numeric = getattr(logging, level.upper(), logging.INFO)
-    logger.log(numeric, message, extra={"context": context or None})
+    logger.log(numeric, message, extra={"context": safe_context or None})
     if db is None:
         return
     try:
@@ -54,7 +79,7 @@ def log_event(
             SystemLog(
                 level=level.upper(),
                 message=message,
-                context_json=context or None,
+                context_json=safe_context or None,
             )
         )
         db.flush()

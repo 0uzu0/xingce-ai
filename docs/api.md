@@ -65,7 +65,7 @@
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/stats?days=30` | `{user_id, total_questions, total_answers, total_sessions, accuracy, answered, correct, by_module, trend[]}`，`trend` 为按日聚合的答题量与正确率 |
+| GET | `/stats?days=30` | `{user_id, range_days, activities, answered, correct, accuracy, open_wrong_questions, sessions, study_minutes, total_seconds, by_day{}, by_module{模块:正确率0-1}, by_module_detail[{module,answered,correct,accuracy}], daily[{date,answered,correct,accuracy,seconds,minutes}], time_spent{日期:分钟}, weak_points[{point,answered,correct,accuracy,wrong}]}` |
 
 ## 8. 知识库
 
@@ -101,6 +101,20 @@
 | GET | `/admin/distill?status=pending` | 蒸馏任务列表 |
 | POST | `/admin/distill/enqueue` | `{qid?|question_id?, priority?, prompt?}` 入队 |
 | POST | `/admin/distill/process` | 处理队列；未配置模型时任务保持 `pending` 并返回原因，不会伪造蒸馏结果 |
+| GET | `/admin/models` | 模型配置列表；每项 `{id, name, provider, model, base_url, api_key_env, api_key_masked, enabled, configured, created_at}`。只存**环境变量名**，密钥从 `os.environ[api_key_env]` 读取并掩码回显（如 `sk-****5678`），未配置时 `api_key_masked=null`、`configured=false` |
+| POST | `/admin/models` | `{name, provider, model, base_url?, api_key_env?, enabled?}` 新建模型配置；`name` 重复返回 400 |
+| PATCH | `/admin/models/{model_id}` | `{provider?, model?, base_url?, api_key_env?, enabled?}` 更新（可停用 `enabled=false`） |
+| DELETE | `/admin/models/{model_id}` | 删除模型配置；若仍被 `distill_tasks` 引用返回 400，提示先解绑 |
+| POST | `/admin/models/{model_id}/test` | 连通性测试 → `{ok, latency_ms, sample, error}`；未配置密钥时返回 `{ok:false, latency_ms:null, sample:"未配置 API Key"}`，不抛异常 |
+| GET | `/admin/prompts` | Prompt 版本聚合列表：`[{name, latest_version, version_count, updated_at, versions:[{id, version, created_at, preview}]}]` |
+| GET | `/admin/prompts/{name}` | 指定 name 的全部版本（按 `version` 倒序）：`[{id, name, version, content, created_at}]` |
+| POST | `/admin/prompts` | `{name, version, content}` 新增版本；`(name, version)` 重复返回 400 |
+| DELETE | `/admin/prompts/{prompt_id}` | 删除某个 Prompt 版本 |
+| POST | `/admin/prompts/{name}/preview` | `{qid}` 用该 name 的最新版本拼 system prompt + 题干/选项/官方解析；无模型密钥时**不调用模型**，返回 `{ok:false, sample:<prompt 前 500 字>, model_called:false}` |
+| GET | `/admin/logs` | query `level?`（`INFO`/`WARNING`/`ERROR`，逗号分隔多选）、`q?`（message 模糊匹配）、`limit`（默认 100，1–500）、`offset`（默认 0）→ `{items:[{id, level, message, context, created_at}], total}`，按 `created_at` 倒序 |
+| GET | `/admin/logs/summary` | `{levels:{INFO, WARNING, ERROR}, daily:[{date, count}]（最近 7 天）, total}` |
+| GET | `/admin/settings` | 只读汇总 `{db_path, db_size_bytes, question_count, paper_count, knowledge_card_count, user_count, distill_pending, ai_base_url_masked, ai_model, ai_enabled, allow_admin_self_register, github_staging_path, data_dir, note}`，不返回任何密钥明文 |
+| PATCH | `/admin/settings` | 仅接受 `{allow_admin_self_register?: bool}`，写入进程内 `settings` 单例；`note` 说明「仅本次进程生效，重启后恢复环境变量配置」 |
 
 ## 11. 兼容与迁移说明
 

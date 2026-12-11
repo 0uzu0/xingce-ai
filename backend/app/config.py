@@ -7,12 +7,14 @@ can run locally and in Docker Compose. Constants are kept for compatibility;
 
 from __future__ import annotations
 
+import logging
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+DEFAULT_JWT_SECRET = "dev-only-change-me"
 DATA_DIR = Path(os.getenv("XINGCE_DATA_DIR", str(BASE_DIR / "data"))).resolve()
 DB_PATH = Path(os.getenv("XINGCE_DB_PATH", str(DATA_DIR / "xingce.db"))).resolve()
 SOURCE_PATH = Path(
@@ -45,6 +47,20 @@ def _env_bool(name: str, default: bool) -> bool:
     return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _jwt_secret_default() -> str:
+    """Resolve the JWT signing secret from the environment.
+
+    XINGCE_JWT_SECRET is the explicit name; legacy SECRET_KEY variables remain
+    accepted so existing deployments do not break on upgrade.
+    """
+    return (
+        os.getenv("XINGCE_JWT_SECRET")
+        or os.getenv("XINGCE_SECRET_KEY")
+        or os.getenv("SECRET_KEY")
+        or DEFAULT_JWT_SECRET
+    )
+
+
 def _env_csv(name: str, default: list[str]) -> list[str]:
     value = os.getenv(name)
     if value is None:
@@ -54,13 +70,25 @@ def _env_csv(name: str, default: list[str]) -> list[str]:
 
 @dataclass(frozen=True)
 class Settings:
-    secret_key: str = field(
-        default_factory=lambda: os.getenv("XINGCE_SECRET_KEY")
-        or os.getenv("SECRET_KEY")
-        or "dev-only-change-me"
+    secret_key: str = field(default_factory=_jwt_secret_default)
+    jwt_secret: str = field(default_factory=_jwt_secret_default)
+    envelope_enabled: bool = field(
+        default_factory=lambda: _env_bool("XINGCE_ENVELOPE_ENABLED", False)
+    )
+    rate_limit_enabled: bool = field(
+        default_factory=lambda: _env_bool("XINGCE_RATE_LIMIT_ENABLED", True)
     )
     access_token_expire_minutes: int = field(
         default_factory=lambda: int(os.getenv("XINGCE_ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
+    )
+    refresh_token_expire_minutes: int = field(
+        default_factory=lambda: int(os.getenv("XINGCE_REFRESH_TOKEN_EXPIRE_MINUTES", "10080"))
+    )
+    login_rate_limit_per_minute: int = field(
+        default_factory=lambda: int(os.getenv("XINGCE_LOGIN_RATE_LIMIT_PER_MINUTE", "10"))
+    )
+    ai_rate_limit_per_minute: int = field(
+        default_factory=lambda: int(os.getenv("XINGCE_AI_RATE_LIMIT_PER_MINUTE", "30"))
     )
     jwt_algorithm: str = field(
         default_factory=lambda: os.getenv("XINGCE_JWT_ALGORITHM", "HS256")
@@ -117,5 +145,11 @@ class Settings:
 
 
 settings = Settings()
+
+if settings.jwt_secret == DEFAULT_JWT_SECRET:
+    logging.getLogger("xingce.config").warning(
+        "XINGCE_JWT_SECRET is unset; using the development default. "
+        "Set a unique secret before deploying to production."
+    )
 
 CORS_ORIGINS = settings.cors_origins

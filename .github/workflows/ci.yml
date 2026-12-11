@@ -6,7 +6,33 @@ on:
   pull_request:
   workflow_call:
 
+permissions:
+  contents: read
+  # GHCR push on main; harmless (unused) on PRs
+  packages: write
+
 jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Type check
+        run: npm run typecheck
+      - name: Test
+        run: npm test
+      - name: Production build
+        run: npm run build
+
   backend:
     runs-on: ubuntu-latest
     defaults:
@@ -25,7 +51,7 @@ jobs:
           python -m pip install -r requirements.txt
       - name: Compile Python sources
         run: python -m compileall -q app migrations
-      - name: Run Alembic upgrade on SQLite
+      - name: Migration check (alembic upgrade head on a scratch SQLite)
         env:
           XINGCE_DB_PATH: ${{ runner.temp }}/xingce-ci.db
           XINGCE_DATABASE_URL: sqlite:///${{ runner.temp }}/xingce-ci.db
@@ -36,19 +62,84 @@ jobs:
           XINGCE_DATABASE_URL: sqlite:///${{ runner.temp }}/xingce-ci.db
         run: pytest -q
 
-  frontend:
+  # Build both images on every CI run; PUSH TO GHCR ONLY ON main PUSHES.
+  # Tag (release) pushes are handled by release.yml's image job, so a tag
+  # build is never pushed twice. No secrets beyond the built-in
+  # GITHUB_TOKEN (used to authenticate to ghcr.io) appear in this file.
+  docker:
+    needs: [frontend, backend]
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: api
+            image: ghcr.io/0uzu0/xingce-ai-api
+            context: backend
+          - name: web
+            image: ghcr.io/0uzu0/xingce-ai-web
+            context: frontend
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Log in to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
         with:
-          node-version: "20"
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Install dependencies
-        run: npm ci
-      - name: Type check and build
-        run: npm run build
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ matrix.image }}
+          tags: |
+            type=raw,value=latest,enable=${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+            type=sha,format=short
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  # 更新报告：aggregate every job's outcome into the workflow summary and a
+  # downloadable artifact so each run leaves a reviewable record.
+  report:
+    needs: [frontend, backend, docker]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write run report
+        env:
+          FE: ${{ needs.frontend.result }}
+          BE: ${{ needs.backend.result }}
+          DOCKER_API: ${{ needs.docker.result }}
+          PUSHED: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        run: |
+          {
+            echo "## CI run report — ${GITHUB_SHA::7}"
+            echo ""
+            echo "| Check | Result |"
+            echo "| --- | --- |"
+            echo "| Frontend (typecheck/test/build) | ${FE} |"
+            echo "| Backend (compile/migrations/tests) | ${BE} |"
+            echo "| Docker image build (api+web) | ${DOCKER_API} |"
+            echo "| Image push to GHCR | $( [[ "${PUSHED}" == "True" ]] && echo 'yes (main)' || echo 'no (build only)' ) |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p report
+          cat > report/ci-report.md <<EOF
+          run: ${GITHUB_REPOSITORY}@${GITHUB_SHA}
+          event: ${GITHUB_EVENT_NAME} ref: ${GITHUB_REF}
+          frontend: ${FE}
+          backend: ${BE}
+          docker: ${DOCKER_API}
+          pushed: ${PUSHED}
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ci-report
+          path: report/
+          if-no-files-found: error

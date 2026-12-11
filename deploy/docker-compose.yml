@@ -3,12 +3,60 @@ name: xingce-ai
 # 生产部署（绿联 NAS / 任意 docker compose 主机）：直接拉取 GitHub Actions
 # 构建好的镜像，不在本机编译。
 #
-#   cp .env.example .env   # 填 SECRET_KEY / 模型 Key
+#   cp .env.example .env   # 填 XINGCE_SECRET_KEY / 模型 Key
 #   docker compose pull
 #   docker compose up -d
 #
 # 想在本机从源码构建，叠加构建覆盖文件：
 #   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+#
+# ── 存储决策（重要，不要当占位符删掉）──────────────────────────────────────
+# 本栈不包含 postgres / redis 服务，这是审计后的决定，不是遗漏：
+#   * 代码零集成：backend/requirements.txt 无任何 postgres / redis 驱动；
+#     grep 全 backend 无 redis 客户端调用。限流中间件
+#     (backend/app/middleware.py:5-7) 明确声明「deliberately dependency-free
+#     (no Redis)」，单进程内存计数；JWT 吊销集合同理
+#     (backend/app/services/auth_service.py:27)。
+#   * 全文检索硬依赖 SQLite FTS5：backend/app/services/search_service.py:45-52
+#     直接 `CREATE VIRTUAL TABLE ... USING fts5(...)`，Postgres 上无法建表；
+#     Alembic 迁移（backend/migrations/versions/*）也按 SQLite 方言编写。
+#   * 切换 postgres 需要改 backend/app 代码 + 迁移 + 依赖，超出本次
+#     「不动 backend/app」约束；保留两个没有任何代码路径会连接的服务则属于
+#     造假配置，任务明确禁止。真实存储是 SQLite（named volume xingce-data），
+#     备份见 scripts/backup_db.py 与 docs/task06-backup-manual.md。
+# ──────────────────────────────────────────────────────────────────────────
+#
+# worker / scheduler 是两个真实的后台容器（复用 api 镜像 + 挂载入口脚本）：
+#   * worker：轮询 distill 队列。蒸馏逻辑在 backend/app/services/
+#     distill_worker.py，是一个可导入的库模块，正常由 API 端点
+#     /admin/distill/process（backend/app/api/v1/router.py:532-535）触发；
+#     worker 容器用独立进程循环调用 run_pending()，不依赖有人开网页。
+#   * scheduler：定时语料同步。设置 XINGCE_SYNC_ENABLED=true 后按
+#     XINGCE_SYNC_INTERVAL_SECONDS 周期运行 scripts/sync_corpus.py
+#     （自带 pre-backup，见 docs/task06-backup-manual.md §5）。
+#
+# 多容器共享 SQLite：backend/app/database.py:31-47 已为每个连接开启
+# WAL + busy_timeout=10000 + temp_store=MEMORY，单写多读在该数据量下安全。
+# 若未来用户量增长到 SQLite 出现写锁争用，再按上面的证据链迁移 Postgres。
+
+x-backend-env: &backend-env
+  TZ: ${TZ:-Asia/Shanghai}
+  XINGCE_DATA_DIR: /app/data
+  XINGCE_DB_PATH: /app/data/xingce.db
+  XINGCE_DATABASE_URL: sqlite:////app/data/xingce.db
+  XINGCE_CORS_ORIGINS: ${XINGCE_CORS_ORIGINS:-*}
+  XINGCE_SECRET_KEY: ${XINGCE_SECRET_KEY:-change-me}
+  XINGCE_SOURCE_PATH: /app/corpus
+  XINGCE_GITHUB_STAGING_PATH: /app/data/staging
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+  OPENAI_MODEL: ${OPENAI_MODEL:-}
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
 
 services:
   api:
@@ -16,23 +64,14 @@ services:
     container_name: xingce-ai-api
     env_file:
       - .env
-    environment:
-      TZ: ${TZ:-Asia/Shanghai}
-      XINGCE_DATA_DIR: /app/data
-      XINGCE_DB_PATH: /app/data/xingce.db
-      XINGCE_DATABASE_URL: sqlite:////app/data/xingce.db
-      XINGCE_CORS_ORIGINS: ${XINGCE_CORS_ORIGINS:-*}
-      XINGCE_SECRET_KEY: ${XINGCE_SECRET_KEY:-change-me}
-      XINGCE_SOURCE_PATH: /app/corpus
-      XINGCE_GITHUB_STAGING_PATH: /app/data/staging
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
-      OPENAI_MODEL: ${OPENAI_MODEL:-}
+    environment: *backend-env
     volumes:
-      # SQLite 数据库、导入的题库、git staging 都落在这里，升级镜像不丢数据
-      - ./data:/app/data
-      # 可选：把本地题库语料挂进来（不挂也能用 GitHub 同步）
-      - ./corpus:/app/corpus:ro
+      # named volume：SQLite 数据库、导入的题库、git staging、备份都落在这里，
+      # 升级镜像不丢数据。绿联 NAS 上想落到指定共享目录，可改为 bind mount：
+      #   /volume1/xxx/xingce-data:/app/data
+      - xingce-data:/app/data
+      # 语料 checkout；scheduler 的 git fetch 需要写权限，故不带 :ro
+      - ./corpus:/app/corpus
     expose:
       - "8000"
     healthcheck:
@@ -46,11 +85,7 @@ services:
       retries: 3
       start_period: 30s
     restart: unless-stopped
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
+    logging: *default-logging
 
   web:
     image: ghcr.io/0uzu0/xingce-ai-web:${XINGCE_VERSION:-latest}
@@ -70,8 +105,76 @@ services:
       retries: 3
       start_period: 10s
     restart: unless-stopped
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
+    logging: *default-logging
+
+  worker:
+    image: ghcr.io/0uzu0/xingce-ai-api:${XINGCE_VERSION:-latest}
+    container_name: xingce-ai-worker
+    # 入口脚本挂载而非烧进镜像，避免为 Docker 改 backend/app 代码：
+    # 蒸馏 worker 本身就是可导入的库（backend/app/services/distill_worker.py）
+    command: ["python", "-u", "/opt/worker.py"]
+    env_file:
+      - .env
+    environment:
+      <<: *backend-env
+      XINGCE_WORKER_INTERVAL_SECONDS: ${XINGCE_WORKER_INTERVAL_SECONDS:-30}
+      XINGCE_WORKER_BATCH_LIMIT: ${XINGCE_WORKER_BATCH_LIMIT:-20}
+    depends_on:
+      api:
+        condition: service_healthy
+    volumes:
+      - xingce-data:/app/data
+      - ./corpus:/app/corpus
+      - ./worker.py:/opt/worker.py:ro
+    healthcheck:
+      # 心跳文件：每轮循环 touch 一次，超过 3 个周期未更新判定不健康
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os,sys,time; f=os.getenv('XINGCE_WORKER_HEARTBEAT','/app/data/.worker_heartbeat'); sys.exit(0 if os.path.exists(f) and time.time()-os.path.getmtime(f) < int(os.getenv('XINGCE_WORKER_INTERVAL_SECONDS','30'))*3+30 else 1)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    restart: unless-stopped
+    logging: *default-logging
+
+  scheduler:
+    image: ghcr.io/0uzu0/xingce-ai-api:${XINGCE_VERSION:-latest}
+    container_name: xingce-ai-scheduler
+    command: ["python", "-u", "/opt/scheduler.py"]
+    env_file:
+      - .env
+    environment:
+      <<: *backend-env
+      # 默认关闭语料自动同步；打开前先读 docs/task06-backup-manual.md §5
+      XINGCE_SYNC_ENABLED: ${XINGCE_SYNC_ENABLED:-false}
+      XINGCE_SYNC_INTERVAL_SECONDS: ${XINGCE_SYNC_INTERVAL_SECONDS:-86400}
+      # scripts/sync_corpus.py 挂载在 /opt/scripts，靠 PYTHONPATH 找到 /app 下的 app 包
+      PYTHONPATH: /app
+    depends_on:
+      api:
+        condition: service_healthy
+    volumes:
+      - xingce-data:/app/data
+      # 语料 checkout（git fetch 需要写 .git）
+      - ./corpus:/app/corpus
+      # 仓库级同步脚本（backend 镜像里不含 scripts/）
+      - ../scripts:/opt/scripts:ro
+      - ./scheduler.py:/opt/scheduler.py:ro
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os,sys,time; f='/app/data/.scheduler_heartbeat'; sys.exit(0 if os.path.exists(f) and time.time()-os.path.getmtime(f) < 3600 else 1)"
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    restart: unless-stopped
+    logging: *default-logging
+
+volumes:
+  xingce-data:

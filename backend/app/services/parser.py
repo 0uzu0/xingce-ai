@@ -119,17 +119,30 @@ class ParsedPaper:
 
 
 def _finalize(question: ParsedQuestion) -> None:
+    # Content hash of the question itself. The shared material block is stored
+    # and diffed separately (QuestionMaterial) because the same qid can appear
+    # in several papers whose material text differs slightly; including it here
+    # would make one question look changed on every occurrence.
     normalized = "\n".join(
         [
             norm_text(question.stem),
             "|".join(f"{key}={norm_text(value)}" for key, value in sorted(question.options.items())),
             question.answer.upper(),
             norm_text(question.explanation),
-            norm_text(question.material),
         ]
     )
     question.normalized_hash = sha256_text(normalized)
-    question.substantive_hash = sha256_text(normalized)
+    # Substantive hash must be occurrence independent: the same qid can appear
+    # in several papers, so the source path (and the paper level metadata) must
+    # never feed the hash, otherwise one question would look "changed" on every
+    # occurrence and the importer would mint a new version each time.
+    substantive = "\n".join(
+        [
+            normalized,
+            "|".join(sorted(dict.fromkeys(question.images))),
+        ]
+    )
+    question.substantive_hash = sha256_text(substantive)
 
 
 def _extract_images(line: str) -> list[str]:
@@ -250,6 +263,9 @@ def parse_corpus(root: Path) -> list[ParsedPaper]:
     papers = [
         parse_paper(path, root)
         for path in sorted(root.glob("[0-9][0-9]-*/*.md"))
+        # Module README.md files live in the same folders but are documentation,
+        # not exam papers; parsing them used to create empty paper rows.
+        if path.name.lower() != "readme.md"
     ]
     if not papers:
         raise ValueError(f"No question Markdown files found under {root}")

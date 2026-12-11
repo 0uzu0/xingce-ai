@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "339c3aa8-8bd8-48ec-9ba5-11b2d38bf73b",
+  "status": "current",
+  "command": "deliver",
+  "type": "tree",
+  "input": "D:\\deepseek-chat\\.archify\\tree-xingce-pages-20261210\\candidate.json",
+  "output": "D:\\deepseek-chat\\xingce-ai\\docs\\design\\diagrams\\page-funnel.html",
+  "specification": {
+    "sha256": "f92e36d734219d8d65d3ad5ed2c51260352e23a764d59b7b7c7be548d490d0ef",
+    "bytes": 3267
+  },
+  "artifact": {
+    "sha256": "932f8eb319628273151b5b6c81802089c2acdc2ded25e7dca21d0b3f63e5f388",
+    "bytes": 961932
+  }
+}

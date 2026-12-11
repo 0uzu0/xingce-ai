@@ -36,25 +36,31 @@ def enqueue(
         .where(
             DistillTask.question_id == question_id,
             DistillTask.question_version_id == question_version_id,
-            DistillTask.status.in_(("pending", "processing")),
+            DistillTask.status.in_(("pending", "processing", "running", "review_required", "paused")),
         )
         .order_by(DistillTask.id.desc())
     )
     if existing is not None:
         # Re-enqueuing an unchanged question must not create duplicate work.
         return existing
+    version = db.get(QuestionVersion, question_version_id) if question_version_id else None
+    substantive_hash = getattr(version, "substantive_hash", None) or getattr(question, "substantive_hash", None)
     row = DistillTask(
         question_id=question_id,
         question_version_id=question_version_id,
         status="pending",
         priority=priority,
-        prompt=prompt or "基于官方解析生成知识点卡片；不得编造答案。",
+        task_type="distill",
+        source_id=str(question.qid or f"question-{question_id}"),
+        question_version_no=getattr(version, "version_no", None),
         input_json=json.dumps(
             {
                 "qid": question.qid,
                 "stem": question.stem,
                 "answer": question.answer,
                 "explanation": question.explanation,
+                "substantive_hash": substantive_hash,
+                "prompt": prompt or "基于官方解析生成知识点卡片；不得编造答案。",
             },
             ensure_ascii=False,
         ),

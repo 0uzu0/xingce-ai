@@ -1,0 +1,49 @@
+﻿xingce-ai backup/restore round-trip test - 2026-12-11 15:44:45
+Environment: Windows, PowerShell; python = backend\.venv\Scripts\python.exe
+All files under D:\deepseek-chat\xingce-ai\.tmp-backup-test (temporary); the production DB backend/data/xingce.db was NEVER touched.
+
+STEP 0: source = copy of backend/.tmp_smoke.db (corpus data)
+copied -> D:\deepseek-chat\xingce-ai\.tmp-backup-test\source.db
+
+STEP 1: backup (scripts/backup_db.py, sqlite backup API + integrity_check)
+[backup] D:\deepseek-chat\xingce-ai\.tmp-backup-test\source.db -> D:\deepseek-chat\xingce-ai\.tmp-backup-test\backups\xingce_backup_20261211_154445.db
+  size: 40.54 MiB
+  integrity_check: ok
+[backup] done. 1 backup(s) kept in D:\deepseek-chat\xingce-ai\.tmp-backup-test\backups
+exit=0
+
+STEP 2: restore (scripts/restore_db.py --yes) to D:\deepseek-chat\xingce-ai\.tmp-backup-test\restored.db
+[restore] backup: D:\deepseek-chat\xingce-ai\.tmp-backup-test\backups\xingce_backup_20261211_154445.db
+[restore] target: D:\deepseek-chat\xingce-ai\.tmp-backup-test\restored.db
+[restore] backup integrity_check: ok
+[restore] restored integrity_check: ok
+    users: 0
+    user_answers: 0
+    wrong_questions: 0
+    favorites: 0
+    questions: 3370
+[restore] done. Start the backend and smoke-test login + a practice session.
+exit=0
+
+STEP 3: independent integrity_check + row counts on the restored file
+integrity_check: ok
+  questions: 3370 rows
+  question_versions: 3564 rows
+  papers: table missing (no such table: papers)
+  users: 0 rows
+  user_answers: 0 rows
+  wrong_questions: 0 rows
+  favorites: 0 rows
+  knowledge_cards: 0 rows
+verify exit=0
+
+STEP 4: retention (fake backup with 20-day-old mtime, --keep-days 14)
+
+  retention (<14d): removed 1 old backup(s)
+[backup] done. 2 backup(s) kept in D:\deepseek-chat\xingce-ai\.tmp-backup-test\backups
+
+
+old backup still present? False
+
+RESULT: backup -> restore -> integrity_check round-trip PASSED (all exit codes 0)
+correction: exam_papers: 437 rows; integrity: ok

@@ -6,6 +6,10 @@ Create Date: 2026-12-10
 
 Creates the complete application schema only. Data seeding and fixture content
 are intentionally out of scope.
+
+Task 03 note: this revision is kept byte-for-byte compatible with existing
+databases/tests. The task-03 tables and columns are added incrementally by
+0002_task03_schema.py.
 """
 
 from __future__ import annotations

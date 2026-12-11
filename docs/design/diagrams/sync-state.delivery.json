@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "b4d046cb-5fee-4ebb-a264-89106706c6b3",
+  "status": "current",
+  "command": "deliver",
+  "type": "lifecycle",
+  "input": "D:\\deepseek-chat\\.archify\\lifecycle-xingce-sync-20261210\\candidate.json",
+  "output": "D:\\deepseek-chat\\xingce-ai\\docs\\design\\diagrams\\sync-state.html",
+  "specification": {
+    "sha256": "3035e0ae07357bb5c344663a4f28124b549985cc8dbefbacf41be83253fad359",
+    "bytes": 3970
+  },
+  "artifact": {
+    "sha256": "f287c5a65f80a85a00436469719d8d5e70e3be1efcc6d3a0c823ec0871d84ed6",
+    "bytes": 941898
+  }
+}

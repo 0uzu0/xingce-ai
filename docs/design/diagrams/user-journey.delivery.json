@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "8642cfb6-16b5-45d6-a32a-2e2aa2fcb8c2",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "D:\\deepseek-chat\\.archify\\workflow-xingce-journey-20261210\\candidate.json",
+  "output": "D:\\deepseek-chat\\xingce-ai\\docs\\design\\diagrams\\user-journey.html",
+  "specification": {
+    "sha256": "a825555d20ef7fd967791e9ecb6a65beaa52fc5645a4e410f9c77825c5d1e270",
+    "bytes": 3876
+  },
+  "artifact": {
+    "sha256": "dde0f7054867ccaf155044bb66f11325810370d9745ab3c94bfa8dad8c3e67bb",
+    "bytes": 939390
+  }
+}

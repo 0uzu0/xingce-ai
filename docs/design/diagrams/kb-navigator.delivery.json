@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "bc187b4a-d0ec-489f-b6ef-43771b753ed4",
+  "status": "current",
+  "command": "deliver",
+  "type": "tree",
+  "input": "D:\\deepseek-chat\\.archify\\tree-xingce-kb-20261210\\candidate.json",
+  "output": "D:\\deepseek-chat\\xingce-ai\\docs\\design\\diagrams\\kb-navigator.html",
+  "specification": {
+    "sha256": "14e975295c6b458ddf930024344f309ce870832c2743e824a20da2ce7e0f1217",
+    "bytes": 2695
+  },
+  "artifact": {
+    "sha256": "d782d0d56f9004c0f903b2a02b71a4e631713858dc65bcfb048da098eac7b89f",
+    "bytes": 966949
+  }
+}

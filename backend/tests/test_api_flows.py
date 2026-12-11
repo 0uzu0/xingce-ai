@@ -1,4 +1,4 @@
-﻿"""API flow coverage: auth guards, review/favorites, exams, search modes, knowledge cards."""
+"""API flow coverage: auth guards, review/favorites, exams, search modes, knowledge cards."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -51,7 +51,8 @@ def test_admin_endpoints_reject_students(client, isolated_db):  # noqa: F811
     ).json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
     assert client.get("/api/v1/admin/stats", headers=headers).status_code == 403
-    assert client.get("/api/v1/knowledge/points", headers=headers).status_code == 403
+    # Knowledge read endpoints are open to every logged-in user (learner view).
+    assert client.get("/api/v1/knowledge/points", headers=headers).status_code == 200
 
 
 def test_favorites_toggle_and_listing(client, isolated_db):  # noqa: F811
@@ -81,7 +82,8 @@ def test_wrong_question_review_flow(client, isolated_db):  # noqa: F811
     assert answered.status_code == 200, answered.text
     client.post(f"/api/v1/practice/sessions/{session_id}/finish", headers=headers)
     wrong = client.get("/api/v1/wrong-questions", headers=headers).json()
-    assert [row["question_id"] for row in wrong] == [question_id]
+    rows = wrong["items"] if isinstance(wrong, dict) else wrong
+    assert [row["question_id"] for row in rows] == [question_id]
     recorded = client.post(
         "/api/v1/wrong-questions",
         headers=headers,
@@ -180,12 +182,18 @@ def test_distill_queue_and_process_without_model(client, isolated_db):  # noqa: 
     listed = client.get("/api/v1/admin/distill", headers=headers, params={"status": "pending"})
     assert listed.status_code == 200, listed.text
     assert listed.json()
+    # Task-06: processing must be scheduled, never run synchronously on the
+    # request path. The TestClient executes background tasks before returning,
+    # so by the time this call returns the background job has completed.
     processed = client.post("/api/v1/admin/distill/process", headers=headers)
     assert processed.status_code == 200, processed.text
     payload = processed.json()
-    assert payload["model_configured"] is False
-    assert payload["processed"] == 0
-    assert payload["pending"] >= 1
+    assert payload["scheduled"] is True
+    # Without a configured model the background worker is a safe no-op: the
+    # queued task must still be pending afterwards.
+    after = client.get("/api/v1/admin/distill", headers=headers, params={"status": "pending"})
+    assert after.status_code == 200, after.text
+    assert [row["qid"] for row in after.json()] == ["DISTILL-001"]
 
 
 def test_tutor_falls_back_to_local_knowledge(client, isolated_db):  # noqa: F811

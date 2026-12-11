@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>设计图稿 · 学习首页 · 行测智学</title>
+<style>
+/* ==========================================================================
+   行测智学 · 高保真页面图稿（单文件内联样式，离线可打开）
+   设计变量来源：frontend/src/assets/tokens.css + docs/design/product-design-v1.md §3.1
+   本文件不对应任何运行时依赖，仅为设计交付物。
+   ========================================================================== */
+:root{
+  --brand:#2563EB;          /* 主色：主按钮、链接、选中态、进度 */
+  --brand-soft:#EFF6FF;     /* 主色浅底：选中行背景、标签底色 */
+  --brand-dark:#1D4ED8;
+  --success:#16A34A;        /* 答对、完成、健康 */
+  --success-soft:#F0FDF4;
+  --warning:#F59E0B;        /* 待复习、待审核、中等难度 */
+  --warning-soft:#FFFBEB;
+  --error:#EF4444;          /* 答错、失败、高难度 */
+  --error-soft:#FEF2F2;
+  --page-bg:#F5F7FB;        /* 页面背景 */
+  --card-bg:#FFFFFF;        /* 卡片背景 */
+  --ink:#1E293B;            /* 主文字 */
+  --muted:#64748B;          /* 次级文字 */
+  --border:#E2E8F0;         /* 边框、分隔线 */
+  --sidebar-w:230px;        /* 左侧导航 */
+  --header-h:64px;          /* 顶部导航 */
+  --content-max:1440px;     /* 页面内容最大宽度 */
+  --radius-lg:14px;         /* 大卡片（页面级区块） */
+  --radius-md:10px;         /* 普通卡片 */
+  --radius-sm:8px;          /* 输入框与按钮 */
+  --shadow-card:0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.04);
+  --note-h:38px;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:var(--page-bg);
+  color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  font-size:14px;line-height:1.55;
+  padding-top:var(--note-h);
+}
+h1,h2,h3,h4,p,ul,ol,figure{margin:0;}
+ul,ol{padding:0;list-style:none;}
+button{font:inherit;color:inherit;}
+
+/* ---------- 顶部说明条（设计稿标识，非产品界面） ---------- */
+.mock-note{
+  position:fixed;inset:0 0 auto 0;height:var(--note-h);z-index:80;
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:0 20px;background:#F8FAFC;border-bottom:1px solid var(--border);
+  font-size:12px;color:var(--muted);
+}
+.mock-note b{color:var(--ink);font-weight:600;}
+.mock-note .note-tag{
+  display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:var(--radius-sm);
+  background:var(--brand-soft);color:var(--brand);font-weight:600;margin-right:8px;
+}
+.mock-note .note-right{display:flex;align-items:center;gap:14px;white-space:nowrap;}
+
+/* ---------- 骨架：侧栏 + 主区 ---------- */
+.shell{display:flex;min-height:calc(100vh - var(--note-h));}
+.sidebar{
+  position:fixed;top:var(--note-h);bottom:0;left:0;width:var(--sidebar-w);
+  background:var(--card-bg);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.brand{display:flex;align-items:center;gap:10px;padding:16px;}
+.brand-logo{
+  width:32px;height:32px;border-radius:var(--radius-sm);background:var(--brand);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex:none;
+}
+.brand-name{font-size:16px;font-weight:700;color:var(--ink);}
+.brand-sub{font-size:11px;color:var(--muted);margin-top:-2px;}
+.nav{flex:1;min-height:0;overflow-y:auto;padding:0 8px 8px;}
+.nav-label{font-size:11px;color:var(--muted);padding:12px 10px 6px;letter-spacing:.04em;}
+.nav-item{
+  display:flex;align-items:center;gap:10px;height:38px;padding:0 10px;margin-bottom:2px;
+  border-radius:var(--radius-sm);color:var(--muted);font-size:14px;font-weight:500;cursor:default;
+}
+.nav-item svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
+.nav-item:hover{background:#F8FAFC;color:var(--ink);}
+.nav-item.active{background:var(--brand-soft);color:var(--brand);font-weight:600;}
+.nav-item .nav-count{
+  margin-left:auto;font-size:11px;font-weight:600;background:var(--error-soft);color:var(--error);
+  border-radius:999px;padding:0 6px;height:18px;display:flex;align-items:center;
+}
+.sidebar-foot{border-top:1px solid var(--border);padding:8px;}
+.sidebar-foot .nav-item{height:36px;}
+
+.main{flex:1;min-width:0;margin-left:var(--sidebar-w);display:flex;flex-direction:column;}
+
+/* ---------- 顶部导航 AppHeader ---------- */
+.topbar{
+  position:sticky;top:var(--note-h);z-index:40;height:var(--header-h);flex:none;
+  background:var(--card-bg);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 24px;
+}
+.crumb{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);min-width:0;}
+.crumb .sep{color:#CBD5E1;}
+.crumb .cur{color:var(--ink);font-weight:600;}
+.topbar-right{display:flex;align-items:center;gap:14px;flex:none;}
+.search{
+  display:flex;align-items:center;gap:8px;height:34px;width:260px;padding:0 10px;
+  border:1px solid var(--border);border-radius:var(--radius-sm);background:#F8FAFC;color:var(--muted);font-size:13px;
+}
+.search svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;flex:none;}
+.sync{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--success);box-shadow:0 0 0 3px var(--success-soft);}
+.avatar{
+  width:32px;height:32px;border-radius:50%;background:var(--brand);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;
+}
+.user-chip{display:flex;align-items:center;gap:8px;padding:2px 4px 2px 2px;border-radius:var(--radius-sm);}
+
+/* ---------- 内容区 ---------- */
+.content{max-width:var(--content-max);width:100%;margin:0 auto;padding:24px;}
+.page-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:20px;}
+.page-title{font-size:24px;font-weight:700;line-height:1.2;color:var(--ink);}
+.page-sub{margin-top:6px;font-size:14px;color:var(--muted);}
+.page-actions{display:flex;align-items:center;gap:8px;}
+
+/* ---------- 卡片 ---------- */
+.card{background:var(--card-bg);border:1px solid var(--border);border-radius:var(--radius-md);box-shadow:var(--shadow-card);}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--border);}
+.card-title{font-size:16px;font-weight:700;color:var(--ink);}
+.card-desc{font-size:12px;color:var(--muted);margin-top:2px;}
+.card-body{padding:20px;}
+.card-body.tight{padding:12px;}
+.section-title{font-size:16px;font-weight:700;color:var(--ink);margin-bottom:12px;}
+
+/* ---------- 按钮 ---------- */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 14px;
+  border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--card-bg);color:var(--ink);
+  font-size:13px;font-weight:500;cursor:default;white-space:nowrap;
+}
+.btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8;flex:none;}
+.btn-primary{background:var(--brand);border-color:var(--brand);color:#fff;}
+.btn-primary:hover{background:var(--brand-dark);border-color:var(--brand-dark);}
+.btn-soft{background:var(--brand-soft);border-color:#BFDBFE;color:var(--brand);}
+.btn-ghost{background:transparent;border-color:transparent;color:var(--brand);}
+.btn-ghost:hover{background:var(--brand-soft);}
+.btn-sm{height:26px;padding:0 10px;font-size:12px;}
+.btn-xs{height:24px;padding:0 8px;font-size:12px;border-radius:6px;}
+.btn:disabled,.btn.disabled{opacity:.55;cursor:not-allowed;}
+
+/* ---------- 标签 ---------- */
+.tag{
+  display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;
+  font-size:12px;font-weight:500;border:1px solid transparent;white-space:nowrap;
+}
+.tag-info{background:#F1F5F9;color:var(--muted);border-color:#E2E8F0;}
+.tag-brand{background:var(--brand-soft);color:var(--brand);}
+.tag-success{background:var(--success-soft);color:var(--success);}
+.tag-warning{background:var(--warning-soft);color:var(--warning);}
+.tag-error{background:var(--error-soft);color:var(--error);}
+.tag-outline{border-color:var(--border);color:var(--muted);background:var(--card-bg);}
+.tag-state{background:#F8FAFC;border:1px dashed #CBD5E1;color:#94A3B8;font-size:11px;font-weight:600;letter-spacing:.03em;}
+
+/* ---------- 统计卡 StatCard ---------- */
+.stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;}
+.stat{
+  position:relative;overflow:hidden;background:var(--card-bg);border:1px solid var(--border);
+  border-radius:var(--radius-md);box-shadow:var(--shadow-card);padding:20px;
+}
+.stat .bar{position:absolute;top:0;bottom:0;left:0;width:4px;}
+.stat .inner{padding-left:8px;}
+.stat-label{font-size:12px;font-weight:500;color:var(--muted);}
+.stat-value{margin-top:8px;font-size:24px;font-weight:700;line-height:1;color:var(--ink);}
+.stat-hint{margin-top:8px;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;}
+.stat-hint i{width:6px;height:6px;border-radius:50%;display:inline-block;}
+
+/* ---------- 网格 ---------- */
+.grid-2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;}
+.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;}
+.grid-main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px;}
+.grid-side{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;}
+.stack{display:flex;flex-direction:column;gap:16px;}
+.row{display:flex;align-items:center;gap:8px;}
+.row-between{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.mt-16{margin-top:16px;}
+
+/* ---------- 图表 ---------- */
+.chart-box{width:100%;min-width:0;overflow:hidden;}
+.chart-box svg{width:100%;height:auto;display:block;}
+.legend{display:flex;align-items:center;gap:16px;font-size:12px;color:var(--muted);}
+.legend span{display:inline-flex;align-items:center;gap:6px;}
+.legend i{width:14px;height:3px;border-radius:2px;display:inline-block;}
+.legend i.sq{width:10px;height:10px;border-radius:3px;}
+.axis-text{font-size:11px;fill:#94A3B8;}
+.grid-line{stroke:#E2E8F0;stroke-width:1;}
+.axis-line{stroke:#CBD5E1;stroke-width:1;}
+
+/* ---------- 列表 ---------- */
+.list-item{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:10px 12px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--card-bg);
+}
+.list-item + .list-item{margin-top:8px;}
+.list-item.hoverable{background:#F8FAFC;border-color:transparent;}
+.list-item.hoverable:hover{background:var(--brand-soft);}
+.li-main{min-width:0;flex:1;}
+.li-title{font-size:14px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.li-meta{margin-top:3px;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+
+/* ---------- 知识卡 ---------- */
+.kcard{
+  display:flex;flex-direction:column;background:var(--card-bg);border:1px solid var(--border);
+  border-radius:var(--radius-md);box-shadow:var(--shadow-card);padding:20px;height:100%;
+}
+.kcard-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:8px;}
+.kcard-title{font-size:16px;font-weight:700;color:var(--ink);flex:1;min-width:0;}
+.kcard-body{font-size:14px;line-height:1.7;color:var(--muted);flex:1;white-space:pre-line;}
+.kcard-foot{margin-top:14px;padding-top:12px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);}
+
+/* ---------- 空态 / 错误态 / 骨架屏 ---------- */
+.state-box{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:48px 16px;color:var(--muted);text-align:center;}
+.state-box svg{width:56px;height:56px;stroke:#CBD5E1;fill:none;stroke-width:1.4;}
+.state-text{font-size:14px;color:var(--muted);}
+.state-error .state-text{color:var(--error);}
+.skeleton{
+  background:linear-gradient(90deg,#EEF2F7 25%,#E2E8F0 37%,#EEF2F7 63%);
+  background-size:400% 100%;border-radius:var(--radius-sm);height:12px;
+}
+.sk-line{height:12px;margin-bottom:10px;}
+.sk-title{height:18px;width:46%;margin-bottom:14px;}
+.sk-block{height:220px;width:100%;border-radius:var(--radius-sm);}
+.sk-circle{width:34px;height:34px;border-radius:50%;}
+.sk-row{display:flex;align-items:center;gap:12px;margin-bottom:12px;}
+
+/* ---------- 提示条 ---------- */
+.alert{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:var(--radius-sm);font-size:13px;}
+.alert svg{width:16px;height:16px;flex:none;margin-top:2px;stroke:currentColor;fill:none;stroke-width:1.8;}
+.alert-info{background:var(--brand-soft);color:var(--brand-dark);}
+.alert-warning{background:var(--warning-soft);color:#B45309;}
+.alert-error{background:var(--error-soft);color:#B91C1C;}
+.alert-success{background:var(--success-soft);color:#15803D;}
+
+/* ---------- 表格 ---------- */
+.table{width:100%;border-collapse:collapse;font-size:13px;}
+.table th{
+  text-align:left;font-weight:600;color:var(--muted);font-size:12px;
+  padding:10px 12px;border-bottom:1px solid var(--border);background:#F8FAFC;white-space:nowrap;
+}
+.table td{padding:11px 12px;border-bottom:1px solid #F1F5F9;color:var(--ink);}
+.table tr:last-child td{border-bottom:none;}
+.table .num{font-variant-numeric:tabular-nums;}
+
+/* ---------- 进度条 ---------- */
+.progress{height:8px;border-radius:999px;background:#F1F5F9;overflow:hidden;}
+.progress > i{display:block;height:100%;border-radius:999px;background:var(--brand);}
+.progress-label{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:6px;}
+
+.quick-tile{
+  display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 10px;text-align:center;
+  border:1px solid var(--border);border-radius:var(--radius-md);background:var(--card-bg);color:var(--ink);
+  text-decoration:none;
+}
+.quick-tile:hover{border-color:#BFDBFE;background:var(--brand-soft);}
+.quick-tile svg{width:24px;height:24px;stroke:var(--brand);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
+.qt-title{font-size:13px;font-weight:600;}
+.qt-desc{font-size:11px;color:var(--muted);}
+
+/* ---------- 附录 ---------- */
+.appendix{margin-top:24px;}
+.appendix h2{font-size:16px;font-weight:700;color:var(--ink);margin-bottom:10px;}
+.appendix .card-body{padding:0;}
+.spec-table{width:100%;border-collapse:collapse;font-size:12.5px;}
+.spec-table th{background:#F8FAFC;color:var(--muted);font-weight:600;text-align:left;padding:9px 14px;border-bottom:1px solid var(--border);}
+.spec-table td{padding:9px 14px;border-bottom:1px solid #F1F5F9;color:var(--ink);vertical-align:top;}
+.spec-table tr:last-child td{border-bottom:none;}
+.spec-table code{background:#F1F5F9;border-radius:4px;padding:1px 5px;font-size:12px;color:#0F172A;font-family:Consolas,Menlo,monospace;}
+.notes-list{font-size:13px;color:var(--muted);line-height:1.9;padding:16px 20px;}
+.notes-list li{padding-left:16px;position:relative;}
+.notes-list li::before{content:"";position:absolute;left:0;top:10px;width:5px;height:5px;border-radius:50%;background:#CBD5E1;}
+.notes-list b{color:var(--ink);font-weight:600;}
+.swatch{
+  display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px;
+}
+.spec-table code{background:#F1F5F9;}
+</style>
+</head>
+<body>
+
+<!-- ===== 本图稿专用补充样式（共享 tokens 之上） ===== -->
+<style>
+  .stat-card{position:relative;overflow:hidden;background:var(--card-bg);border:1px solid var(--border);border-radius:var(--radius-md);box-shadow:var(--shadow-card);padding:20px;}
+  .stat-card:first-child::before{content:"";position:absolute;top:0;bottom:0;left:0;width:4px;background:var(--brand);}
+  .admin-sidebar{background:#1E293B;}
+  .admin-sidebar .brand-sub{color:#94A3B8;font-size:12px;}
+  .admin-nav .admin-item{color:#CBD5E1;}
+  .admin-nav .admin-item svg{stroke:#CBD5E1;}
+  .quick-entry{display:flex;align-items:flex-start;gap:12px;padding:12px;border:1px solid var(--border);border-radius:8px;background:#fff;transition:all .15s;}
+  .quick-entry:hover{border-color:var(--brand);box-shadow:var(--shadow-card);}
+  .quick-entry .qe-icon{flex:none;width:36px;height:36px;border-radius:6px;background:var(--brand-soft);color:var(--brand);display:flex;align-items:center;justify-content:center;}
+  .quick-entry .qe-icon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;}
+  .quick-entry b{display:block;font-size:14px;font-weight:500;color:var(--ink);}
+  .quick-entry small{display:block;margin-top:2px;font-size:12px;color:var(--muted);line-height:1.4;}
+</style>
+
+<!-- ===================== 顶部说明条（设计稿标识） ===================== -->
+<div class="mock-note">
+  <div>
+    <span class="note-tag">设计图稿</span>
+    <b>管理后台 · 系统仪表盘</b> · 对应实现路径 <code>frontend/src/views/admin/AdminDashboardView.vue</code> + <code>frontend/src/layouts/AdminLayout.vue</code> · 数值均为设计示意数据
+  </div>
+  <div class="note-right">
+    <span>规范 <b>product-design-v1.md v1.0</b></span>
+    <span>设计变量 <b>tokens.css</b></span>
+    <span>单文件离线图稿 · 无外部资源</span>
+  </div>
+</div>
+
+<div class="shell">
+
+  <!-- ===================== 左侧管理后台深色侧栏 ===================== -->
+  <aside class="sidebar admin-sidebar">
+    <div class="brand">
+      <span class="brand-logo" style="background:#2563EB;">▦</span>
+      <span>
+        <span class="brand-name" style="color:#fff;">行测智学</span>
+        <span class="brand-sub" style="display:block;">管理后台</span>
+      </span>
+    </div>
+    <nav class="nav admin-nav">
+      <div class="nav-label" style="color:#64748B;">系统</div>
+      <div class="nav-item active" style="background:rgba(37,99,235,.18);color:#fff;">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        仪表盘
+      </div>
+      <div class="nav-item admin-item"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="7" cy="7" r="1"/></svg>仓库管理</div>
+      <div class="nav-item admin-item"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/></svg>题库管理</div>
+      <div class="nav-item admin-item"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l.9-4.4A8 8 0 1 1 20 12z"/></svg>题库同步</div>
+      <div class="nav-item admin-item"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>更新历史</div>
+      <div class="nav-item admin-item"><svg viewBox="0 0 24 24"><path d="M9 3h6l1 3 3 1.5-2 5-3-1.5-3 6-1-6-3 1.5-2-5L7 6z"/></svg>蒸馏任务</div>
+      <div class="nav-item admin-item"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3z"/></svg>考点管理</div>
+      <div class="nav-item admin-item"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/></svg>知识卡审核</div>
+      <div class="nav-item admin-item"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>模型管理</div>
+      <div class="nav-item admin-item"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Prompt 管理</div>
+      <div class="nav-item admin-item"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/></svg>日志</div>
+      <div class="nav-item admin-item"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1-2 2-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21h-3v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1-2-2 .1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H4v-3h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1 2-2 .1.1a1.6 1.6 0 0 0 1.8.3 1.6 1.6 0 0 0 1-1.5V4h3v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1 2 2-.1.1a1.6 1.6 0 0 0-.3 1.8 1.6 1.6 0 0 0 1.5 1H22v3h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>设置</div>
+    </nav>
+  </aside>
+
+  <!-- ===================== 右侧主内容区 ===================== -->
+  <div class="main">
+
+    <header class="topbar">
+      <div class="crumb">
+        <span>行测智学</span><span class="sep">/</span>
+        <span class="cur">管理后台</span><span class="sep">/</span>
+        <span class="cur">系统仪表盘</span>
+      </div>
+      <div class="topbar-right">
+        <div class="sync"><span class="dot"></span>服务正常</div>
+        <button class="btn btn-sm">刷新</button>
+        <div class="user-chip">
+          <span class="avatar">管</span>
+          <svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:#94A3B8;fill:none;stroke-width:1.8;"><path d="m6 9 6 6 6-6"/></svg>
+        </div>
+      </div>
+    </header>
+
+    <main class="content">
+
+      <!-- ---------- PageHeader ---------- -->
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">系统仪表盘</h1>
+          <p class="page-sub">题库、用户、同步与蒸馏任务的运行概览</p>
+        </div>
+        <div class="page-actions">
+          <span class="tag tag-success">服务正常</span>
+          <button class="btn btn-sm">刷新</button>
+        </div>
+      </div>
+
+      <!-- ---------- 统计卡片 ×8 ---------- -->
+      <div class="stat-grid" style="grid-template-columns:repeat(4,minmax(0,1fr));">
+        <div class="stat-card"><p class="stat-label">题库总量</p><p class="stat-value">12,480</p><p class="stat-hint">已入库题目数</p></div>
+        <div class="stat-card"><p class="stat-label">试卷数</p><p class="stat-value">86</p><p class="stat-hint">可用试卷</p></div>
+        <div class="stat-card"><p class="stat-label">用户数</p><p class="stat-value">2,317</p><p class="stat-hint">注册账号</p></div>
+        <div class="stat-card"><p class="stat-label">练习/考试场次</p><p class="stat-value">18,942</p><p class="stat-hint">会话总数</p></div>
+        <div class="stat-card"><p class="stat-label">作答记录</p><p class="stat-value">243,671</p><p class="stat-hint">累计作答</p></div>
+        <div class="stat-card"><p class="stat-label">仓库数</p><p class="stat-value">3</p><p class="stat-hint">已注册上游仓库</p></div>
+        <div class="stat-card"><p class="stat-label">蒸馏待处理</p><p class="stat-value" style="color:var(--warning);">128</p><p class="stat-hint">等待处理的蒸馏任务</p></div>
+        <div class="stat-card"><p class="stat-label">日志条数</p><p class="stat-value">57,204</p><p class="stat-hint">系统日志</p></div>
+      </div>
+
+      <div class="grid-2" style="margin-top:20px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);">
+
+        <!-- ---------- 快捷入口 ---------- -->
+        <section class="card" style="min-width:0;">
+          <div class="card-head" style="border-bottom:1px solid var(--border);padding:14px 18px;">
+            <h2 style="font-size:14px;font-weight:600;">快捷入口</h2>
+            <p style="font-size:12px;color:var(--muted);margin-top:2px;">常用数据管道操作</p>
+          </div>
+          <div class="card-body" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px;">
+            <div class="quick-entry">
+              <span class="qe-icon"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l.9-4.4A8 8 0 1 1 20 12z"/></svg></span>
+              <span><b>题库同步</b><small>拉取上游仓库并增量更新题库</small></span>
+            </div>
+            <div class="quick-entry">
+              <span class="qe-icon"><svg viewBox="0 0 24 24"><path d="M9 3h6l1 3 3 1.5-2 5-3-1.5-3 6-1-6-3 1.5-2-5L7 6z"/></svg></span>
+              <span><b>蒸馏任务</b><small>查看并处理题目蒸馏队列</small></span>
+            </div>
+            <div class="quick-entry">
+              <span class="qe-icon"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/></svg></span>
+              <span><b>知识卡审核</b><small>审核蒸馏产出的知识卡片</small></span>
+            </div>
+            <div class="quick-entry">
+              <span class="qe-icon"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></svg></span>
+              <span><b>仓库管理</b><small>注册上游题库仓库并触发同步</small></span>
+            </div>
+          </div>
+        </section>
+
+        <!-- ---------- 系统检查 ---------- -->
+        <section class="card" style="min-width:0;">
+          <div class="card-head" style="border-bottom:1px solid var(--border);padding:14px 18px;">
+            <h2 style="font-size:14px;font-weight:600;">系统检查</h2>
+            <p style="font-size:12px;color:var(--muted);margin-top:2px;">维护检索索引与蒸馏队列</p>
+          </div>
+          <div class="card-body" style="padding:16px;">
+            <div style="margin-bottom:20px;">
+              <div class="row" style="flex-wrap:wrap;gap:10px;">
+                <button class="btn btn-primary btn-sm">重建检索索引</button>
+                <span style="font-size:12px;color:var(--muted);">重建题目全文检索索引，完成后返回统计摘要。</span>
+              </div>
+              <!-- 重建结果：已生成态（NDescriptions 示意表） -->
+              <table class="spec-table" style="margin-top:12px;">
+                <tbody>
+                  <tr><td style="width:40%;color:var(--muted);">indexed</td><td>12480</td></tr>
+                  <tr><td style="color:var(--muted);">elapsed_ms</td><td>1824</td></tr>
+                  <tr><td style="color:var(--muted);">mode</td><td>full_rebuild</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div style="border-top:1px dashed var(--border);padding-top:18px;">
+              <div class="row" style="flex-wrap:wrap;gap:10px;">
+                <button class="btn btn-sm">处理蒸馏队列</button>
+                <span style="font-size:12px;color:var(--muted);">批量处理待蒸馏题目，返回处理统计。</span>
+              </div>
+              <!-- Empty 态示例：尚无队列处理记录 -->
+              <div class="state-box Empty" style="margin-top:12px;padding:24px 12px;border:1px dashed var(--border);border-radius:10px;background:#FBFDFE;">
+                <svg viewBox="0 0 24 24"><path d="M9 3h6l1 3 3 1.5-2 5-3-1.5-3 6-1-6-3 1.5-2-5L7 6z"/></svg>
+                <div class="state-text" style="font-weight:600;color:var(--ink);">尚无蒸馏队列处理记录</div>
+                <p style="font-size:12px;color:var(--muted);">点击下方按钮处理待蒸馏题目</p>
+                <button class="btn btn-sm" style="margin-top:4px;">立即处理</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ---------- 附录 ---------- -->
+      <section class="appendix card">
+        <div class="card-body">
+          <h2>图稿结构与对应实现</h2>
+          <table class="spec-table">
+            <thead><tr><th>区块</th><th>对应 Vue 实现</th><th>状态示例</th></tr></thead>
+            <tbody>
+              <tr><td>侧栏</td><td><code>AdminLayout.vue</code> + <code>NMenu</code> ×12 项</td><td>当前项：仪表盘</td></tr>
+              <tr><td>统计卡片</td><td><code>StatCard</code> ×8</td><td>题库 12,480 · 蒸馏待处理 128（warning）</td></tr>
+              <tr><td>快捷入口</td><td><code>RouterLink</code> ×4（<code>admin-sync</code> 等）</td><td>题库同步 / 蒸馏任务 / 知识卡审核 / 仓库管理</td></tr>
+              <tr><td>系统检查</td><td><code>NDescriptions</code> 结果表 + <code>EmptyState</code></td><td>索引摘要已生成 + 蒸馏队列空态示例</td></tr>
+              <tr><td>服务状态</td><td><code>healthBadge</code>（<code>NTag</code>）</td><td>服务正常 / 服务状态未知 / 检测中…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "cc2d98ab-d103-4f1b-a474-5bdd34315ecd",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "D:\\deepseek-chat\\.archify\\workflow-xingce-wrongbook-20261210\\candidate.json",
+  "output": "D:\\deepseek-chat\\xingce-ai\\docs\\design\\diagrams\\wrongbook-flow.html",
+  "specification": {
+    "sha256": "37fa6a87a71cdeade322e5c101958ef6fed5350b97e912988ecce550718c4a03",
+    "bytes": 3125
+  },
+  "artifact": {
+    "sha256": "1fe3c1d2a08d48c0a7f7a1db49a91e6bbe02472c82570c938e5c3c0b9b6ab1f6",
+    "bytes": 931596
+  }
+}

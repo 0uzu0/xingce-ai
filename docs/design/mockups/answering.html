@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>设计图稿 · 答题页 · 行测智学</title>
+<style>
+/* ==========================================================================
+   行测智学 · 高保真页面图稿（单文件内联样式，离线可打开）
+   设计变量来源：frontend/src/assets/tokens.css + docs/design/product-design-v1.md §3.1
+   本文件不对应任何运行时依赖，仅为设计交付物。
+   ========================================================================== */
+:root{
+  --brand:#2563EB;
+  --brand-soft:#EFF6FF;
+  --brand-dark:#1D4ED8;
+  --success:#16A34A;
+  --success-soft:#F0FDF4;
+  --warning:#F59E0B;
+  --warning-soft:#FFFBEB;
+  --error:#EF4444;
+  --error-soft:#FEF2F2;
+  --page-bg:#F5F7FB;
+  --card-bg:#FFFFFF;
+  --ink:#1E293B;
+  --muted:#64748B;
+  --border:#E2E8F0;
+  --sidebar-w:230px;
+  --header-h:64px;
+  --content-max:1440px;
+  --radius-lg:14px;
+  --radius-md:10px;
+  --radius-sm:8px;
+  --shadow-card:0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.04);
+  --note-h:38px;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:var(--page-bg);
+  color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  font-size:14px;line-height:1.55;
+  padding-top:var(--note-h);
+}
+h1,h2,h3,h4,p,ul,ol,figure{margin:0;}
+ul,ol{padding:0;list-style:none;}
+button{font:inherit;color:inherit;}
+
+/* ---------- 顶部说明条（设计稿标识，非产品界面） ---------- */
+.mock-note{
+  position:fixed;inset:0 0 auto 0;height:var(--note-h);z-index:80;
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:0 20px;background:#F8FAFC;border-bottom:1px solid var(--border);
+  font-size:12px;color:var(--muted);
+}
+.mock-note b{color:var(--ink);font-weight:600;}
+.mock-note code{background:#F1F5F9;border-radius:4px;padding:1px 5px;font-family:Consolas,Menlo,monospace;color:#0F172A;}
+.mock-note .note-tag{
+  display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:var(--radius-sm);
+  background:var(--brand-soft);color:var(--brand);font-weight:600;margin-right:8px;
+}
+.mock-note .note-right{display:flex;align-items:center;gap:14px;white-space:nowrap;}
+
+/* ---------- 骨架：侧栏 + 主区 ---------- */
+.shell{display:flex;min-height:calc(100vh - var(--note-h));}
+.sidebar{
+  position:fixed;top:var(--note-h);bottom:0;left:0;width:var(--sidebar-w);
+  background:var(--card-bg);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.brand{display:flex;align-items:center;gap:10px;padding:16px;}
+.brand-logo{
+  width:32px;height:32px;border-radius:var(--radius-sm);background:var(--brand);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex:none;
+}
+.brand-name{font-size:16px;font-weight:700;color:var(--ink);}
+.brand-sub{font-size:11px;color:var(--muted);margin-top:-2px;}
+.nav{flex:1;min-height:0;overflow-y:auto;padding:0 8px 8px;}
+.nav-label{font-size:11px;color:var(--muted);padding:12px 10px 6px;letter-spacing:.04em;}
+.nav-item{
+  display:flex;align-items:center;gap:10px;height:38px;padding:0 10px;margin-bottom:2px;
+  border-radius:var(--radius-sm);color:var(--muted);font-size:14px;font-weight:500;cursor:default;
+}
+.nav-item svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
+.nav-item:hover{background:#F8FAFC;color:var(--ink);}
+.nav-item.active{background:var(--brand-soft);color:var(--brand);font-weight:600;}
+.nav-item .nav-count{
+  margin-left:auto;font-size:11px;font-weight:600;background:var(--error-soft);color:var(--error);
+  border-radius:999px;padding:0 6px;height:18px;display:flex;align-items:center;
+}
+.sidebar-foot{border-top:1px solid var(--border);padding:8px;}
+.sidebar-foot .nav-item{height:36px;}
+
+.main{flex:1;min-width:0;margin-left:var(--sidebar-w);display:flex;flex-direction:column;}
+
+/* ---------- 顶部导航 AppHeader ---------- */
+.topbar{
+  position:sticky;top:var(--note-h);z-index:40;height:var(--header-h);flex:none;
+  background:var(--card-bg);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 24px;
+}
+.crumb{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);min-width:0;}
+.crumb .sep{color:#CBD5E1;}
+.crumb .cur{color:var(--ink);font-weight:600;}
+.topbar-right{display:flex;align-items:center;gap:14px;flex:none;}
+.search{
+  display:flex;align-items:center;gap:8px;height:34px;width:240px;padding:0 10px;
+  border:1px solid var(--border);border-radius:var(--radius-sm);background:#F8FAFC;color:var(--muted);font-size:13px;
+}
+.search svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;flex:none;}
+.sync{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--success);box-shadow:0 0 0 3px var(--success-soft);}
+.avatar{
+  width:32px;height:32px;border-radius:50%;background:var(--brand);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;
+}
+.user-chip{display:flex;align-items:center;gap:8px;padding:2px 4px 2px 2px;border-radius:var(--radius-sm);}
+
+/* ---------- 内容区 ---------- */
+.content{max-width:var(--content-max);width:100%;margin:0 auto;padding:24px;}
+.page-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:20px;}
+.page-title{font-size:24px;font-weight:700;line-height:1.2;color:var(--ink);}
+.page-sub{margin-top:6px;font-size:14px;color:var(--muted);}
+.page-actions{display:flex;align-items:center;gap:8px;}
+
+/* ---------- 卡片 ---------- */
+.card{background:var(--card-bg);border:1px solid var(--border);border-radius:var(--radius-md);box-shadow:var(--shadow-card);}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--border);}
+.card-title{font-size:16px;font-weight:700;color:var(--ink);}
+.card-desc{font-size:12px;color:var(--muted);margin-top:2px;}
+.card-body{padding:20px;}
+.card-body.tight{padding:12px;}
+
+/* ---------- 按钮 ---------- */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 14px;
+  border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--card-bg);color:var(--ink);
+  font-size:13px;font-weight:500;cursor:default;white-space:nowrap;
+}
+.btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8;flex:none;}
+.btn-primary{background:var(--brand);border-color:var(--brand);color:#fff;}
+.btn-primary:hover{background:var(--brand-dark);border-color:var(--brand-dark);}
+.btn-soft{background:var(--brand-soft);border-color:#BFDBFE;color:var(--brand);}
+.btn-ghost{background:transparent;border-color:transparent;color:var(--brand);}
+.btn-sm{height:26px;padding:0 10px;font-size:12px;}
+.btn-xs{height:24px;padding:0 8px;font-size:12px;border-radius:6px;}
+.btn:disabled,.btn.disabled{opacity:.5;cursor:not-allowed;background:#F8FAFC;color:var(--muted);border-color:var(--border);}
+.btn-warning{background:var(--warning-soft);border-color:#FDE68A;color:#B45309;}
+
+/* ---------- 标签 ---------- */
+.tag{
+  display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;
+  font-size:12px;font-weight:500;border:1px solid transparent;white-space:nowrap;
+}
+.tag-info{background:#F1F5F9;color:var(--muted);border-color:#E2E8F0;}
+.tag-brand{background:var(--brand-soft);color:var(--brand);}
+.tag-success{background:var(--success-soft);color:var(--success);}
+.tag-warning{background:var(--warning-soft);color:var(--warning);}
+.tag-error{background:var(--error-soft);color:var(--error);}
+.tag-outline{border-color:var(--border);color:var(--muted);background:var(--card-bg);}
+.tag-state{background:#F8FAFC;border:1px dashed #CBD5E1;color:#94A3B8;font-size:11px;font-weight:600;letter-spacing:.03em;}
+
+/* ---------- 三栏答题布局 ---------- */
+.practice-grid{display:grid;grid-template-columns:260px minmax(0,1fr) 260px;gap:16px;align-items:start;}
+.practice-col{min-width:0;}
+.practice-col.sticky{position:sticky;top:calc(var(--note-h) + var(--header-h) + 16px);}
+
+/* ---------- 答题卡 AnswerSheet ---------- */
+.sheet-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;}
+.sheet-title h3{font-size:14px;font-weight:600;color:var(--ink);}
+.sheet-count{font-size:12px;color:var(--muted);}
+.sheet-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;}
+.sheet-cell{
+  height:36px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--card-bg);
+  display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--ink);cursor:default;position:relative;
+}
+.sheet-cell.unanswered{border-color:var(--border);background:var(--card-bg);}
+.sheet-cell.answered{border-color:#BFDBFE;background:var(--brand-soft);color:var(--brand);font-weight:600;}
+.sheet-cell.marked{border-color:var(--warning);background:var(--warning-soft);color:#B45309;}
+.sheet-cell.marked.answered{background:var(--warning-soft);border-color:var(--warning);color:#B45309;font-weight:600;}
+.sheet-cell.current{
+  background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600;
+  box-shadow:0 0 0 3px rgba(37,99,235,.18);
+}
+.sheet-cell .flag{
+  position:absolute;top:-4px;right:-4px;width:12px;height:12px;border-radius:50%;
+  background:var(--warning);border:2px solid #fff;
+}
+.sheet-legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;font-size:11px;color:var(--muted);}
+.sheet-legend span{display:inline-flex;align-items:center;gap:5px;}
+.lg-dot{width:12px;height:12px;border-radius:4px;border:1px solid var(--border);background:var(--card-bg);}
+.lg-dot.answered{border-color:#BFDBFE;background:var(--brand-soft);}
+.lg-dot.current{border-color:var(--brand);background:var(--brand);}
+.lg-dot.marked{border-color:var(--warning);background:var(--warning-soft);}
+
+/* ---------- 进度 ---------- */
+.progress{height:8px;border-radius:999px;background:#F1F5F9;overflow:hidden;}
+.progress > i{display:block;height:100%;border-radius:999px;background:var(--brand);}
+.progress-label{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:6px;}
+
+/* ---------- 试卷信息条 ---------- */
+.q-meta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;}
+.q-index{font-size:14px;font-weight:600;color:var(--ink);}
+.q-tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
+.q-stem{margin-top:16px;font-size:16px;line-height:1.75;color:var(--ink);white-space:pre-line;}
+.q-material{
+  margin-top:14px;padding:14px 16px;border-radius:var(--radius-sm);background:#F8FAFC;
+  border:1px solid var(--border);font-size:14px;line-height:1.8;color:var(--ink);white-space:pre-line;
+}
+.q-material-title{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px;}
+
+/* ---------- 选项 AnswerOption ---------- */
+.opt-list{margin-top:16px;display:flex;flex-direction:column;gap:10px;}
+.opt{
+  display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border-radius:var(--radius-sm);
+  border:1px solid var(--border);background:var(--card-bg);cursor:default;
+}
+.opt:hover{background:#F8FAFC;}
+.opt-badge{
+  width:24px;height:24px;flex:none;border-radius:50%;border:1px solid var(--border);background:#F8FAFC;
+  color:var(--muted);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;
+}
+.opt-text{font-size:14px;line-height:1.7;color:var(--ink);}
+.opt.selected{border-color:var(--brand);background:var(--brand-soft);}
+.opt.selected .opt-badge{background:var(--brand);border-color:var(--brand);color:#fff;}
+.opt.correct{border-color:var(--success);background:var(--success-soft);}
+.opt.correct .opt-badge{background:var(--success);border-color:var(--success);color:#fff;}
+.opt.wrong{border-color:var(--error);background:var(--error-soft);}
+.opt.wrong .opt-badge{background:var(--error);border-color:var(--error);color:#fff;}
+.opt.disabled{opacity:.7;}
+
+/* ---------- 提示条 ---------- */
+.alert{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:var(--radius-sm);font-size:13px;}
+.alert svg{width:16px;height:16px;flex:none;margin-top:2px;stroke:currentColor;fill:none;stroke-width:1.8;}
+.alert-info{background:var(--brand-soft);color:var(--brand-dark);}
+.alert-warning{background:var(--warning-soft);color:#B45309;}
+.alert-error{background:var(--error-soft);color:#B91C1C;}
+.alert-success{background:var(--success-soft);color:#15803D;}
+
+/* ---------- 会话面板 ---------- */
+.panel-block + .panel-block{margin-top:16px;padding-top:16px;border-top:1px solid var(--border);}
+.panel-label{font-size:12px;color:var(--muted);}
+.panel-value{margin-top:4px;font-size:24px;font-weight:600;color:var(--ink);line-height:1.2;}
+.panel-value small{font-size:14px;font-weight:400;color:var(--muted);}
+.timer{font-variant-numeric:tabular-nums;letter-spacing:.02em;}
+
+/* ---------- 空态 / 错误态 / 骨架 ---------- */
+.state-box{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:48px 16px;color:var(--muted);text-align:center;}
+.state-box svg{width:56px;height:56px;stroke:#CBD5E1;fill:none;stroke-width:1.4;}
+.state-text{font-size:14px;color:var(--muted);}
+.state-error .state-text{color:var(--error);}
+.skeleton{
+  background:linear-gradient(90deg,#EEF2F7 25%,#E2E8F0 37%,#EEF2F7 63%);
+  background-size:400% 100%;border-radius:var(--radius-sm);height:12px;
+}
+.sk-line{height:12px;margin-bottom:10px;}
+.sk-block{height:120px;width:100%;border-radius:var(--radius-sm);}
+.sk-circle{width:24px;height:24px;border-radius:50%;}
+
+/* ---------- 表格 ---------- */
+.table{width:100%;border-collapse:collapse;font-size:13px;}
+.table th{
+  text-align:left;font-weight:600;color:var(--muted);font-size:12px;
+  padding:10px 12px;border-bottom:1px solid var(--border);background:#F8FAFC;white-space:nowrap;
+}
+.table td{padding:11px 12px;border-bottom:1px solid #F1F5F9;color:var(--ink);}
+.table tr:last-child td{border-bottom:none;}
+.table .num{font-variant-numeric:tabular-nums;}
+
+/* ---------- 弹窗示意 ---------- */
+.modal-mask{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:60;}
+.modal{width:min(460px,92vw);background:var(--card-bg);border-radius:var(--radius-lg);box-shadow:0 20px 40px rgba(15,23,42,.18);overflow:hidden;}
+.modal-head{padding:16px 20px;border-bottom:1px solid var(--border);font-size:16px;font-weight:700;}
+.modal-body{padding:18px 20px;font-size:14px;color:var(--muted);line-height:1.7;}
+.modal-foot{padding:12px 20px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px;background:#F8FAFC;}
+.score-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;}
+.score-cell{border:1px solid var(--border);background:#F8FAFC;border-radius:var(--radius-sm);padding:12px 8px;}
+.score-cell .l{font-size:12px;color:var(--muted);}
+.score-cell .v{margin-top:4px;font-size:18px;font-weight:600;color:var(--ink);}
+.score-cell .v.ok{color:var(--success);}
+.score-cell .v.brand{color:var(--brand);}
+
+/* ---------- 键盘快捷键 ---------- */
+.kbd{
+  display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;
+  border:1px solid var(--border);border-bottom-width:2px;border-radius:6px;background:#F8FAFC;
+  font-size:12px;font-family:Consolas,Menlo,monospace;color:var(--muted);
+}
+.kbd-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px;}
+.kbd-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--muted);}
+
+/* ---------- 网格 ---------- */
+.grid-2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;}
+.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;}
+.mt-16{margin-top:16px;}
+
+/* ---------- 附录 ---------- */
+.appendix{margin-top:24px;}
+.appendix h2{font-size:16px;font-weight:700;color:var(--ink);margin-bottom:10px;}
+.spec-table{width:100%;border-collapse:collapse;font-size:12.5px;}
+.spec-table th{background:#F8FAFC;color:var(--muted);font-weight:600;text-align:left;padding:9px 14px;border-bottom:1px solid var(--border);}
+.spec-table td{padding:9px 14px;border-bottom:1px solid #F1F5F9;color:var(--ink);vertical-align:top;}
+.spec-table tr:last-child td{border-bottom:none;}
+.spec-table code,.mock-note code{background:#F1F5F9;border-radius:4px;padding:1px 5px;font-size:12px;color:#0F172A;font-family:Consolas,Menlo,monospace;}
+.notes-list{font-size:13px;color:var(--muted);line-height:1.9;padding:16px 20px;}
+.notes-list li{padding-left:16px;position:relative;}
+.notes-list li::before{content:"";position:absolute;left:0;top:10px;width:5px;height:5px;border-radius:50%;background:#CBD5E1;}
+.notes-list b{color:var(--ink);font-weight:600;}
+.swatch{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px;}
+</style>
+</head>
+<body>
+
+<!-- ===================== 顶部说明条（设计稿标识） ===================== -->
+<div class="mock-note">
+  <div>
+    <span class="note-tag">设计图稿</span>
+    <b>答题页</b> · 对应实现路径 <code>frontend/src/views/practice/PracticeSessionView.vue</code> · 题目内容为设计示意
+  </div>
+  <div class="note-right">
+    <span>规范 <b>product-design-v1.md v1.0</b></span>
+    <span>设计变量 <b>tokens.css</b></span>
+    <span>单文件离线图稿 · 无外部资源</span>
+  </div>
+</div>
+
+<div class="shell">
+
+  <!-- ===================== 左侧固定侧栏 ===================== -->
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-logo">行</span>
+      <span>
+        <span class="brand-name">行测智学</span>
+        <span class="brand-sub" style="display:block;">AI 行测学习平台</span>
+      </span>
+    </div>
+    <nav class="nav">
+      <div class="nav-label">学习</div>
+      <div class="nav-item">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        学习首页
+      </div>
+      <div class="nav-item">
+        <svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 1 2-2h13"/></svg>
+        题库中心
+      </div>
+      <div class="nav-item">
+        <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
+        模拟考试
+      </div>
+      <div class="nav-item">
+        <svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5.9 1.2.9 1.9V16h5.2v-.2c0-.7.3-1.4.9-1.9A6 6 0 0 0 12 3z"/></svg>
+        知识库
+      </div>
+      <div class="nav-item">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16v.5"/></svg>
+        错题本
+        <span class="nav-count">37</span>
+      </div>
+      <div class="nav-item">
+        <svg viewBox="0 0 24 24"><path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9 6.8 19.6l1-5.8-4.2-4.1 5.8-.8z"/></svg>
+        收藏夹
+      </div>
+      <div class="nav-item">
+        <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l.9-4.4A8 8 0 1 1 20 12z"/></svg>
+        AI 助手
+      </div>
+      <div class="nav-item">
+        <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+        学习统计
+      </div>
+      <div class="nav-item">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+        个人中心
+      </div>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="nav-item">
+        <svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/></svg>
+        管理后台
+      </div>
+    </div>
+  </aside>
+
+  <!-- ===================== 右侧主内容区 ===================== -->
+  <div class="main">
+
+    <!-- ---------- 顶部导航 AppHeader ---------- -->
+    <header class="topbar">
+      <div class="crumb">
+        <span>行测智学</span><span class="sep">/</span>
+        <span>练习</span><span class="sep">/</span>
+        <span class="cur">专项练习</span>
+      </div>
+      <div class="topbar-right">
+        <div class="search">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+          <span>搜索题目 / 考点</span>
+        </div>
+        <div class="sync"><span class="dot"></span>已自动保存</div>
+        <div class="user-chip">
+          <span class="avatar">行</span>
+          <svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:#94A3B8;fill:none;stroke-width:1.8;"><path d="m6 9 6 6 6-6"/></svg>
+        </div>
+      </div>
+    </header>
+
+    <main class="content">
+
+      <!-- ---------- PageHeader ---------- -->
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">专项练习</h1>
+          <p class="page-sub">会话 #1024 · 用时 12 分 36 秒</p>
+        </div>
+        <div class="page-actions">
+          <span class="tag tag-info">进行中</span>
+        </div>
+      </div>
+
+      <!-- ---------- 断网 / 待同步提示（对应 store.online / pendingCount） ---------- -->
+      <div class="alert alert-warning" style="margin-bottom:16px;">
+        <svg viewBox="0 0 24 24"><path d="M12 4.5 21 19H3z"/><path d="M12 10v4M12 16.5v.5"/></svg>
+        <div style="flex:1;">
+          <p>2 条答案待同步：网络请求超时</p>
+        </div>
+        <button class="btn btn-xs btn-warning">立即重试</button>
+      </div>
+
+      <!-- ---------- 三栏主体 ---------- -->
+      <div class="practice-grid">
+
+        <!-- ===== 左栏：答题卡 ===== -->
+        <div class="practice-col sticky">
+          <div class="card">
+            <div class="card-body">
+              <div class="sheet-title">
+                <h3>答题卡</h3>
+                <span class="sheet-count">已答 8 / 20</span>
+              </div>
+              <div class="sheet-grid">
+                <span class="sheet-cell current">1</span>
+                <span class="sheet-cell answered">2</span>
+                <span class="sheet-cell answered">3</span>
+                <span class="sheet-cell marked answered">4<span class="flag"></span></span>
+                <span class="sheet-cell answered">5</span>
+                <span class="sheet-cell unanswered">6</span>
+                <span class="sheet-cell unanswered">7</span>
+                <span class="sheet-cell marked">8<span class="flag"></span></span>
+                <span class="sheet-cell answered">9</span>
+                <span class="sheet-cell unanswered">10</span>
+                <span class="sheet-cell unanswered">11</span>
+                <span class="sheet-cell unanswered">12</span>
+                <span class="sheet-cell unanswered">13</span>
+                <span class="sheet-cell unanswered">14</span>
+                <span class="sheet-cell unanswered">15</span>
+                <span class="sheet-cell unanswered">16</span>
+                <span class="sheet-cell unanswered">17</span>
+                <span class="sheet-cell unanswered">18</span>
+                <span class="sheet-cell unanswered">19</span>
+                <span class="sheet-cell unanswered">20</span>
+              </div>
+              <div class="sheet-legend">
+                <span><i class="lg-dot current"></i>当前</span>
+                <span><i class="lg-dot answered"></i>已答</span>
+                <span><i class="lg-dot"></i>未答</span>
+                <span><i class="lg-dot marked"></i>标记</span>
+              </div>
+              <div style="margin-top:16px;">
+                <div class="progress-label"><span>作答进度</span><span style="color:var(--ink);font-weight:600;">8 / 20</span></div>
+                <div class="progress"><i style="width:40%;"></i></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== 中栏：题干 + 选项 ===== -->
+        <div class="practice-col">
+          <div class="card">
+            <div class="card-body">
+              <div class="q-meta">
+                <span class="q-index">第 9 / 20 题</span>
+                <div class="q-tags">
+                  <span class="tag tag-info">资料分析</span>
+                  <span class="tag tag-outline">增长率</span>
+                  <span class="tag tag-warning">中等</span>
+                  <span class="tag tag-error">已标记</span>
+                </div>
+              </div>
+
+              <div class="q-material">
+                <div class="q-material-title">材料</div>
+某市 2024 年实现地区生产总值 12,860 亿元，同比增长 6.8%。其中第二产业增加值 4,420 亿元，同比增长 5.1%；第三产业增加值 8,440 亿元，同比增长 7.9%。全年城镇居民人均可支配收入 58,420 元，同比增长 4.5%。
+              </div>
+
+              <p class="q-stem">2023 年该市第三产业增加值约为多少亿元？</p>
+
+              <div class="opt-list">
+                <div class="opt">
+                  <span class="opt-badge">A</span>
+                  <span class="opt-text">7,822</span>
+                </div>
+                <div class="opt">
+                  <span class="opt-badge">B</span>
+                  <span class="opt-text">8,106</span>
+                </div>
+                <div class="opt selected">
+                  <span class="opt-badge">C</span>
+                  <span class="opt-text">7,821</span>
+                </div>
+                <div class="opt">
+                  <span class="opt-badge">D</span>
+                  <span class="opt-text">8,438</span>
+                </div>
+              </div>
+
+              <div class="alert alert-info" style="margin-top:18px;">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.5"/></svg>
+                <span>答案每 2 秒自动保存到本地，断网也不会丢进度。键盘 A–D 选答，← / → 翻页，M 标记。</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 交卷后只读态：解析区块（对应 explanation 分支） -->
+          <div class="card mt-16">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">解析</h2>
+                <p class="card-desc">已交卷状态下展示 · question.explanation</p>
+              </div>
+              <span class="tag tag-success">已交卷</span>
+            </div>
+            <div class="card-body">
+              <div class="alert alert-success">
+                <svg viewBox="0 0 24 24"><path d="M12 3.5 20.5 20h-17z"/><path d="M12 10v4M12 16.8v.4"/></svg>
+                <div>
+                  <p style="font-weight:600;margin-bottom:6px;">解析</p>
+                  <p style="line-height:1.8;">第三产业增加值基期值 = 8,440 ÷ (1 + 7.9%) ≈ 7,822 亿元，故正确答案为 A。</p>
+                  <p style="font-size:12px;color:var(--muted);margin-top:8px;">正确答案：A</p>
+                  <div class="row" style="margin-top:12px;gap:8px;">
+                    <button class="btn btn-sm btn-soft">查看完整解析</button>
+                    <button class="btn btn-sm btn-soft">问 AI</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== 右栏：会话面板 ===== -->
+        <div class="practice-col sticky">
+          <div class="card">
+            <div class="card-body">
+              <div class="panel-block">
+                <p class="panel-label">已答 / 总数</p>
+                <p class="panel-value">8 <small>/ 20</small></p>
+              </div>
+              <div class="panel-block">
+                <p class="panel-label">用时</p>
+                <p class="panel-value timer" style="font-size:20px;">12:36</p>
+              </div>
+              <div class="panel-block">
+                <div class="row" style="gap:8px;">
+                  <button class="btn btn-sm" style="flex:1;">上一题</button>
+                  <button class="btn btn-sm" style="flex:1;">下一题</button>
+                </div>
+              </div>
+              <div class="panel-block">
+                <button class="btn btn-sm btn-warning" style="width:100%;">取消标记</button>
+              </div>
+              <div class="panel-block">
+                <button class="btn btn-primary" style="width:100%;">交卷</button>
+                <p style="margin-top:8px;font-size:12px;line-height:1.7;color:var(--muted);">交卷后答案不可修改，可查看解析。</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="card mt-16">
+            <div class="card-body">
+              <p class="panel-label" style="margin-bottom:10px;">键盘快捷键</p>
+              <div class="kbd-list">
+                <div class="kbd-row"><span>选项 A–D</span><span class="kbd">A</span></div>
+                <div class="kbd-row"><span>上一题</span><span class="kbd">←</span></div>
+                <div class="kbd-row"><span>下一题</span><span class="kbd">→</span></div>
+                <div class="kbd-row"><span>标记本题</span><span class="kbd">M</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ---------- 四态示例区（规范 §7） ---------- -->
+      <section class="appendix">
+        <h2>状态示例区 · 规范 §7 四态</h2>
+        <div class="grid-3">
+          <div class="card">
+            <div class="card-head">
+              <div><h2 class="card-title">会话加载中</h2><p class="card-desc">Loading</p></div>
+              <span class="tag tag-state">LOADING</span>
+            </div>
+            <div class="card-body">
+              <p class="sk-line" style="width:52%;height:16px;"></p>
+              <p class="sk-line" style="width:88%;"></p>
+              <p class="sk-line" style="width:76%;"></p>
+              <div class="sk-block" style="margin-top:14px;"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div><h2 class="card-title">会话无题目</h2><p class="card-desc">Empty</p></div>
+              <span class="tag tag-state">EMPTY</span>
+            </div>
+            <div class="card-body">
+              <div class="state-box">
+                <svg viewBox="0 0 24 24"><path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5z"/><path d="M4 8.5 12 13l8-4.5M12 13v7"/></svg>
+                <p class="state-text">该会话没有题目</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div><h2 class="card-title">会话加载失败</h2><p class="card-desc">Error</p></div>
+              <span class="tag tag-state">ERROR</span>
+            </div>
+            <div class="card-body">
+              <div class="state-box state-error">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16v.5"/></svg>
+                <p class="state-text">加载失败，请稍后重试</p>
+              </div>
+              <div class="row" style="justify-content:center;">
+                <button class="btn btn-soft btn-sm">重试</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card mt-16">
+          <div class="card-head">
+            <div><h2 class="card-title">交卷确认 · 练习结果</h2><p class="card-desc">ConfirmDialog 与 NModal「练习结果」</p></div>
+          </div>
+          <div class="card-body">
+            <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;">
+              <div style="border:1px solid var(--border);border-radius:var(--radius-md);overflow:hidden;">
+                <div class="modal-head">确认交卷</div>
+                <div class="modal-body">交卷后不可修改答案</div>
+                <div class="modal-foot">
+                  <button class="btn btn-sm">取消</button>
+                  <button class="btn btn-sm btn-primary">确认</button>
+                </div>
+              </div>
+              <div style="border:1px solid var(--border);border-radius:var(--radius-md);overflow:hidden;">
+                <div class="modal-head">练习结果</div>
+                <div class="modal-body">
+                  <div class="score-grid">
+                    <div class="score-cell"><p class="l">已答</p><p class="v">20</p></div>
+                    <div class="score-cell"><p class="l">正确</p><p class="v ok">13</p></div>
+                    <div class="score-cell"><p class="l">正确率</p><p class="v brand">65.0%</p></div>
+                  </div>
+                  <p style="margin-top:12px;font-size:12px;color:var(--muted);">交卷时间：2026-12-11 10:24</p>
+                </div>
+                <div class="modal-foot">
+                  <button class="btn btn-sm btn-primary">返回练习首页</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- 附录：区块与实现对照 ---------- -->
+      <section class="appendix">
+        <h2>附录 · 区块与实现对照表</h2>
+        <div class="card">
+          <div class="card-body">
+            <table class="spec-table">
+              <thead>
+                <tr><th style="width:150px;">图稿区块</th><th style="width:230px;">实现来源</th><th>字段 / 文案</th><th style="width:96px;">状态</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>页头</td><td><code>PageHeader.vue</code></td><td>title =「专项练习」；extra 区「会话 #{{ sessionId }}」「用时 {{ formatDuration(elapsed) }}」+ 已交卷 <code>n-tag type=success</code></td><td>Success</td></tr>
+                <tr><td>离线提示</td><td><code>n-alert type=warning</code></td><td>「网络已断开，答案已暂存本地，恢复后自动同步」</td><td>Warning</td></tr>
+                <tr><td>待同步提示</td><td><code>store.pendingCount</code></td><td>「{{ pendingCount }} 条答案待同步：{{ syncError }}」+「立即重试」按钮</td><td>Warning</td></tr>
+                <tr><td>答题卡</td><td><code>AnswerSheet.vue</code></td><td><code>total / answered / marked / current</code>；current=brand 实心、marked+answered=warning 浅底、marked=warning、answered=brand 浅底、其余白底 border</td><td>Success</td></tr>
+                <tr><td>作答进度</td><td><code>ProgressIndicator.vue</code></td><td><code>current=store.answeredCount</code>、<code>total=store.total</code>、label=「作答进度」</td><td>Success</td></tr>
+                <tr><td>题号与标签</td><td><code>currentIndex+1 / total</code></td><td>模块 <code>question.module</code>、二级 <code>question.second_level</code>、难度 <code>difficultyLabel(difficulty)</code>、已标记 tag</td><td>Success</td></tr>
+                <tr><td>题干</td><td><code>question.stem</code></td><td>whitespace-pre-line；缺失时兜底「（题目内容缺失）」</td><td>Success</td></tr>
+                <tr><td>选项</td><td><code>AnswerOption.vue</code></td><td><code>optionState(key)</code> → normal / selected / correct / wrong 四态</td><td>Success</td></tr>
+                <tr><td>解析区</td><td><code>question.explanation</code></td><td>「解析」标题 + 正文 + 「正确答案：{{ correctAnswer }}」+「查看完整解析」「问 AI」</td><td>Success</td></tr>
+                <tr><td>已答 / 总数</td><td><code>store.answeredCount</code></td><td>右侧面板 24px 数值 + 次级「/ 总数」</td><td>Success</td></tr>
+                <tr><td>上一题 / 下一题</td><td><code>store.prev() / store.next()</code></td><td>首题禁用上一题、末题禁用下一题</td><td>Success</td></tr>
+                <tr><td>标记本题</td><td><code>store.toggleMark()</code></td><td>文案随 <code>currentMarked</code> 在「标记本题」/「取消标记」间切换</td><td>Success</td></tr>
+                <tr><td>交卷</td><td><code>store.finish()</code></td><td>「交卷」+ 说明「交卷后答案不可修改，可查看解析。」</td><td>Success</td></tr>
+                <tr><td>交卷确认</td><td><code>ConfirmDialog.vue</code></td><td>title「确认交卷」/ content「交卷后不可修改答案」</td><td>Success</td></tr>
+                <tr><td>练习结果</td><td><code>n-modal</code>「练习结果」</td><td>已答 / 正确 / 正确率 三格 + 「返回练习首页」</td><td>Success</td></tr>
+                <tr><td>无效会话</td><td><code>ErrorState</code></td><td>message「无效的练习会话编号」+「重试」</td><td>Error</td></tr>
+                <tr><td>会话加载中</td><td><code>LoadingState</code></td><td>message「正在加载练习会话…」</td><td>Loading</td></tr>
+                <tr><td>会话无题目</td><td><code>EmptyState</code></td><td>message「该会话没有题目」</td><td>Empty</td></tr>
+                <tr><td>加载失败</td><td><code>ErrorState</code></td><td>message = <code>store.error</code> +「重试」</td><td>Error</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="card-body" style="border-top:1px solid var(--border);">
+            <ul class="notes-list">
+              <li><b>布局</b>：规范 §5.3 三栏 260px / 1fr / 260px；&lt;1280px 时左右栏折叠为抽屉（规范 §二-2），本稿按 1440px 视口绘制。</li>
+              <li><b>选项四态</b>：normal（白底 border）/ selected（brand 边框 + <code>#EFF6FF</code> 底 + brand 徽标）/ correct（success 边框 + <code>#F0FDF4</code> 底）/ wrong（error 边框 + <code>#FEF2F2</code> 底），徽标为 24px 圆形。</li>
+              <li><b>数据</b>：题干与选项为版式示意文本，所有分值与进度均为设计示意数值，不含真实用户数据。</li>
+              <li><b>作答策略</b>：规范 §六「先做后看」——练习模式提交后展示解析；考试模式交卷前不显示任何答案反馈。</li>
+              <li><b>可访问性</b>：选项可 Tab 聚焦、Enter 选中；颜色不单独承载状态（标记题同时带角标，答对/答错同时带徽标底色）。</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- 附录 B：设计变量速查 ---------- -->
+      <section class="appendix">
+        <h2>附录 B · 设计变量速查（§3.1 + tokens.css）</h2>
+        <div class="card">
+          <div class="card-body">
+            <table class="spec-table">
+              <thead><tr><th style="width:210px;">变量</th><th style="width:190px;">取值</th><th>用途</th></tr></thead>
+              <tbody>
+                <tr><td><code>--brand</code></td><td><span class="swatch" style="background:#2563EB;"></span> #2563EB</td><td>当前题号、选中选项、交卷按钮、主数据系列</td></tr>
+                <tr><td><code>--brand-soft</code></td><td><span class="swatch" style="background:#EFF6FF;"></span> #EFF6FF</td><td>已答题号底色、选中选项底色、提示条底色</td></tr>
+                <tr><td><code>--success</code></td><td><span class="swatch" style="background:#16A34A;"></span> #16A34A</td><td>答对选项、已交卷标签、解析条</td></tr>
+                <tr><td><code>--success-soft</code></td><td><span class="swatch" style="background:#F0FDF4;"></span> #F0FDF4</td><td>答对选项底色</td></tr>
+                <tr><td><code>--warning</code></td><td><span class="swatch" style="background:#F59E0B;"></span> #F59E0B</td><td>标记题号、标记角标、难度「中等」、待同步提示</td></tr>
+                <tr><td><code>--warning-soft</code></td><td><span class="swatch" style="background:#FFFBEB;"></span> #FFFBEB</td><td>标记题号底色、警告提示底色</td></tr>
+                <tr><td><code>--error</code></td><td><span class="swatch" style="background:#EF4444;"></span> #FEF2F2</td><td>答错选项、已标记标签、难度「困难」</td></tr>
+                <tr><td><code>--error-soft</code></td><td><span class="swatch" style="background:#FEF2F2;"></span> #FEF2F2</td><td>答错选项底色</td></tr>
+                <tr><td><code>--page-bg</code></td><td><span class="swatch" style="background:#F5F7FB;"></span> #F5F7FB</td><td>页面画布背景</td></tr>
+                <tr><td><code>--card-bg</code></td><td><span class="swatch" style="background:#FFFFFF;border:1px solid #E2E8F0;"></span> #FFFFFF</td><td>卡片 / 答题卡 / 面板背景</td></tr>
+                <tr><td><code>--ink</code></td><td><span class="swatch" style="background:#1E293B;"></span> #1E293B</td><td>题干、选项正文</td></tr>
+                <tr><td><code>--muted</code></td><td><span class="swatch" style="background:#64748B;"></span> #64748B</td><td>说明文字、字段标签</td></tr>
+                <tr><td><code>--border</code></td><td><span class="swatch" style="background:#E2E8F0;"></span> #E2E8F0</td><td>选项边框、答题卡格子边框</td></tr>
+                <tr><td><code>--radius-lg</code> / <code>--radius-md</code> / <code>--radius-sm</code></td><td>14px / 10px / 8px</td><td>大区块 / 卡片 / 选项与按钮</td></tr>
+                <tr><td><code>--shadow-card</code></td><td>0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.04)</td><td>卡片阴影</td></tr>
+                <tr><td><code>--sidebar-w</code> / <code>--header-h</code></td><td>230px / 64px</td><td>侧栏与顶栏尺寸</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- 附录 C：交互与状态规范 ---------- -->
+      <section class="appendix">
+        <h2>附录 C · 交互与四态规范（§6 + §7）</h2>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head"><h2 class="card-title">四态矩阵</h2></div>
+            <div class="card-body tight">
+              <table class="spec-table">
+                <thead><tr><th style="width:78px;">状态</th><th style="width:200px;">文案范式</th><th>呈现</th></tr></thead>
+                <tbody>
+                  <tr><td><span class="tag tag-state">LOADING</span></td><td>「正在加载练习会话…」</td><td>骨架屏占位</td></tr>
+                  <tr><td><span class="tag tag-state">EMPTY</span></td><td>「该会话没有题目」</td><td>图标 + 一句话</td></tr>
+                  <tr><td><span class="tag tag-state">ERROR</span></td><td>「加载失败，请稍后重试」/「无效的练习会话编号」</td><td>错误说明 +「重试」</td></tr>
+                  <tr><td><span class="tag tag-state">SUCCESS</span></td><td>题目与选项正常渲染</td><td>题干 + 四态选项</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2 class="card-title">交互约定</h2></div>
+            <div class="card-body tight">
+              <table class="spec-table">
+                <thead><tr><th style="width:150px;">动作</th><th>行为</th></tr></thead>
+                <tbody>
+                  <tr><td>选择选项</td><td>本地立即生效，2 秒防抖上报</td></tr>
+                  <tr><td>标记本题</td><td>切换标记状态，答题卡显示角标</td></tr>
+                  <tr><td>交卷</td><td>ConfirmDialog 二次确认后提交并展示结果</td></tr>
+                  <tr><td>离开页面</td><td>自动 flush 待上报答案</td></tr>
+                  <tr><td>断网</td><td>答案暂存本地，恢复后自动同步</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+</body>
+</html>

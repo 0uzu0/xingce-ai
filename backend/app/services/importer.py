@@ -1,4 +1,4 @@
-﻿"""Idempotent importer for the real xingcezhenti Markdown corpus.
+"""Idempotent importer for the real xingcezhenti Markdown corpus.
 
 Writes ExamPaper, Question, QuestionVersion, QuestionMaterial, QuestionImage,
 and PaperQuestion rows. Re-importing an unchanged corpus changes nothing.
@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
 
-from sqlalchemy import inspect, select
+from sqlalchemy import func, inspect, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -104,11 +104,14 @@ def _material_for(
         db.flush()
         report.materials += 1
         return
+    # One qid can occur in several papers whose shared material text differs
+    # slightly (A/B papers of the same exam). The material row is keyed by
+    # (question_id, material_key), so it must converge deterministically instead
+    # of flip-flopping between variants on every import: keep the richest text
+    # and never rewrite it just because another paper was visited.
     changed = False
-    if row.content != question.material:
+    if len(question.material.strip()) > len((row.content or "").strip()):
         row.content = question.material
-        changed = True
-    if row.source_path != (question.source_path or None):
         row.source_path = question.source_path or None
         changed = True
     if changed:
@@ -135,11 +138,35 @@ def _import_question(
         db.add(row)
         db.flush()
         report.added += 1
-    known_hashes = {version.normalized_hash for version in row.versions}
-    changed = bool(known_hashes) and question.normalized_hash not in known_hashes
+    # Change detection is content based (normalized_hash): the substantive hash
+    # also covers image references and the source path, which legitimately
+    # differ per occurrence of the same qid, so it must not decide whether a
+    # question changed. The next version number is read from the database as
+    # well, because ``row.versions`` does not see versions added earlier in the
+    # same pass and would otherwise reuse a version number.
+    db.flush()
+    known_hashes = {
+        normalized_hash
+        for (normalized_hash,) in db.execute(
+            select(QuestionVersion.normalized_hash).where(
+                QuestionVersion.question_id == row.id
+            )
+        )
+        if normalized_hash
+    }
+    current_hash = question.normalized_hash
+    changed = bool(known_hashes) and current_hash not in known_hashes
     if changed:
         report.modified += 1
     if is_new or changed:
+        version_no = 1
+        if changed:
+            highest = db.scalar(
+                select(func.max(QuestionVersion.version_no)).where(
+                    QuestionVersion.question_id == row.id
+                )
+            )
+            version_no = int(highest or 0) + 1
         row.module = paper.module
         row.second_level = question.second_level
         row.subject = paper.module
@@ -152,14 +179,20 @@ def _import_question(
         row.status = "active"
         row.content_hash = paper.file_sha256
         row.normalized_hash = question.normalized_hash
+        if hasattr(row, "substantive_hash"):
+            row.substantive_hash = question.substantive_hash
+        if hasattr(row, "source_file_path"):
+            row.source_file_path = paper.relative_path
         db.add(
             QuestionVersion(
                 question_id=row.id,
-                version_no=len(row.versions) + 1 if changed else 1,
+                qid=question.qid,
+                version_no=version_no,
                 content_json=question.to_dict(),
                 answer_snapshot={"answer": question.answer},
                 explanation_snapshot=question.explanation.strip(),
                 normalized_hash=question.normalized_hash,
+                substantive_hash=question.substantive_hash,
             )
         )
         report.versions += 1

@@ -20,7 +20,33 @@ def question_payload(question: Any) -> dict[str, Any]:
         "explanation": question.explanation,
         "source": question.source,
         "status": question.status,
+        "material": _material_text(question),
+        "images": _image_paths(question),
     }
+
+
+def _material_text(question: Any) -> str | None:
+    """Concatenate the shared material blocks attached to a question."""
+    materials = getattr(question, "materials", None) or []
+    parts: list[str] = []
+    for item in materials:
+        content = getattr(item, "content", None)
+        if content:
+            parts.append(content)
+    if not parts:
+        return None
+    return "\n\n".join(parts)
+
+
+def _image_paths(question: Any) -> list[str]:
+    """Image paths attached directly to the question (materials excluded)."""
+    images = getattr(question, "images", None) or []
+    paths: list[str] = []
+    for item in images:
+        path = getattr(item, "path", None)
+        if path:
+            paths.append(path)
+    return paths
 
 
 def as_dict(row: Any) -> dict[str, Any]:
@@ -62,11 +88,15 @@ def session_payload(db: Any, session: Any) -> dict[str, Any]:
             {
                 "id": item.id,
                 "question_id": item.question_id,
-                "qid": None,
+                "qid": item.question.qid if getattr(item, "question", None) else None,
                 "seq": item.seq,
                 "answer": item.answer,
                 "is_correct": item.is_correct,
+                "answered_at": item.answered_at,
                 "answer_snapshot": item.answer_snapshot,
+                "question": question_payload(item.question)
+                if getattr(item, "question", None) is not None
+                else None,
             }
             for item in items
         ],

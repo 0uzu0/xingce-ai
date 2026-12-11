@@ -1,0 +1,98 @@
+{
+ "1_original_qid": {
+  "papers": 431,
+  "occurrences": 8418,
+  "unique_qids": 3370
+ },
+ "2_db_counts": {
+  "questions_total": 3371,
+  "questions_active": 3370,
+  "questions_archived": 1,
+  "status_breakdown": {
+   "active": 3370,
+   "archived": 1
+  },
+  "exam_papers": 438,
+  "exam_papers_archived": 7,
+  "paper_questions": 8418,
+  "question_versions": 3564,
+  "question_materials": 1383,
+  "question_images": 5604
+ },
+ "3_duplicates": {
+  "qid_multirow_groups": 0,
+  "qid_multirow_extra_rows": 0,
+  "source_pair_dups": 0,
+  "same_content_multiqid_groups": 0
+ },
+ "4_missing_answer": {
+  "total": 1,
+  "active": 0,
+  "samples": [
+   "q1"
+  ]
+ },
+ "5_missing_explanation": {
+  "total": 1,
+  "active": 0,
+  "samples": [
+   "q1"
+  ]
+ },
+ "6_images": {
+  "total_rows": 5604,
+  "exists": 5604,
+  "missing": 0,
+  "orphan_question_null": 0,
+  "bad_fk_question": 0,
+  "bad_fk_material": 0,
+  "missing_samples": []
+ },
+ "7_materials": {
+  "question_materials_total": 1383,
+  "bad_fk_question": 0,
+  "empty_content": 0,
+  "paper_questions_with_material_key": 2178,
+  "paper_q_key_without_material": 0,
+  "missing_samples": [],
+  "material_questions_without_paper_occurrence": 0
+ },
+ "8_versions": {
+  "question_versions_total": 3564,
+  "questions_with_versions": 3370,
+  "questions_without_version": 1,
+  "no_version_samples": [
+   "q1"
+  ],
+  "non_contiguous_questions": 0,
+  "non_contiguous_samples": [],
+  "dup_question_version_pairs": 0,
+  "latest_hash_mismatch": 0,
+  "hash_mismatch_samples": []
+ },
+ "9_distill": {
+  "distill_tasks_table": true,
+  "distill_results_table": true,
+  "ai_call_logs_table": true,
+  "distill_tasks": 0,
+  "task_orphan_question": 0,
+  "task_orphan_version": 0,
+  "distill_results": 0,
+  "result_orphan_task": 0,
+  "result_orphan_question": 0,
+  "result_orphan_version": 0
+ },
+ "10_knowledge": {
+  "knowledge_cards_table": true,
+  "knowledge_relations_table": true,
+  "question_knowledge_table": true,
+  "knowledge_points_table": true,
+  "knowledge_cards": 0,
+  "knowledge_relations": 0,
+  "question_knowledge": 0,
+  "knowledge_points": 0,
+  "qk_orphan_question": 0,
+  "qk_orphan_point": 0,
+  "kr_orphan": 0
+ }
+}
