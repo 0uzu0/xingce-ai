@@ -5,13 +5,13 @@ from typing import Annotated, Any
 from types import SimpleNamespace
 
 from fastapi import APIRouter, BackgroundTasks, Path, Query
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.deps import AdminUser, CurrentUser, DbSession, SessionMakerDep
 from app.errors import BadRequestError, ConflictError, NotFoundError, UnauthorizedError
-from app.models import ExamPaper, GithubRepository, KnowledgeCard, Question, SyncHistory, User
+from app.models import ExamPaper, GithubRepository, KnowledgeCard, PaperQuestion, Question, SyncHistory, User
 from app.repositories.question_repository import QuestionRepository
 from app import serialization as serialize
 from app.schemas import (
@@ -579,9 +579,9 @@ def admin_sync_source(source_id: int, db: Db, admin: AdminDep, dry_run: bool = F
 
 
 @router.delete("/admin/sources/{source_id}", tags=["admin"])
-def admin_delete_source(source_id: int, db: Db, admin: AdminDep, hard: bool = False):
-    """Same contract as ``DELETE /admin/repos/{id}`` (kept for the source page)."""
-    return admin_delete_repo(source_id, db=db, admin=admin, hard=hard)
+def admin_delete_source(source_id: int, db: Db, admin: AdminDep, archive: bool = False):
+    """Same contract as ``DELETE /admin/repos/{id}`` (kept for older callers)."""
+    return admin_delete_repo(source_id, db=db, admin=admin, archive=archive)
 
 
 @router.post("/admin/sources/{source_id}/restore", tags=["admin"])
@@ -590,38 +590,40 @@ def admin_restore_source(source_id: int, db: Db, admin: AdminDep):
 
 
 @router.delete("/admin/repos/{repo_id}", tags=["admin"])
-def admin_delete_repo(repo_id: int, db: Db, admin: AdminDep, hard: bool = False):
-    """Archive a repository (default) or delete it outright (``hard=true``).
+def admin_delete_repo(repo_id: int, db: Db, admin: AdminDep, archive: bool = False):
+    """Delete a repository from the list for good.
 
-    Archiving is the safe default: the row is hidden from the list, scheduled
-    sync is switched off and ``sync_history``/``source_files`` keep pointing at
-    it. A hard delete is only allowed while the repository has no child rows,
-    so imported questions and sync history can never be orphaned by accident.
+    The default is a real delete: the repository row goes away together with its
+    sync history, sync changes and source-file links, so the list (and the data
+    source view, which reads the same rows) stops showing it. Imported questions,
+    papers, practice records and wrong-answer/favourite entries are untouched —
+    they live in the global question bank.
+
+    ``archive=true`` keeps the old soft-delete behaviour for callers that would
+    rather keep the bookkeeping around; it is no longer what the UI uses.
     """
     repo = db.get(GithubRepository, repo_id)
     if repo is None:
         raise NotFoundError("repository not found")
-    usage = github_service.repository_usage(db, repo)
-    if not hard:
+    if archive:
+        usage = github_service.repository_usage(db, repo)
         github_service.archive_repository(db, repo)
         return {
             "id": repo.id,
             "action": "archived",
             "usage": usage,
-            "message": (
-                "已归档：仓库不再出现在列表中，定时同步已关闭；"
-                "同步历史与来源文件保留，可随时恢复。"
-            ),
+            "message": "已归档：仓库不再出现在列表中，定时同步已关闭。",
         }
-    if usage["sync_history"] or usage["source_files"]:
-        raise ConflictError(
-            "该仓库已有 "
-            f"{usage['sync_history']} 条同步记录、{usage['source_files']} 个来源文件，"
-            "彻底删除会破坏历史数据；请使用归档（默认），或先解除关联后再删除。"
-        )
-    db.delete(repo)
-    db.flush()
-    return {"id": repo_id, "action": "deleted", "usage": usage, "message": "仓库已彻底删除。"}
+    usage = github_service.delete_repository(db, repo)
+    return {
+        "id": repo_id,
+        "action": "deleted",
+        "usage": usage,
+        "message": (
+            f"仓库已删除，同时清理 {usage['sync_history']} 条同步记录、"
+            f"{usage['source_files']} 个来源文件；题库题目与答题记录不受影响。"
+        ),
+    }
 
 
 @router.post("/admin/repos/{repo_id}/restore", tags=["admin"])

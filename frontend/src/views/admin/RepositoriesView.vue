@@ -62,14 +62,11 @@ const message = useMessage()
 const dialog = useDialog()
 
 const repos = ref<RepoInfo[]>([])
-const sources = ref<SourceInfo[]>([])
 /** 是否把已归档仓库也列出来（GET /admin/repos?include_archived=true）。 */
 const includeArchived = ref(false)
 const lifecycleBusy = ref<number | null>(null)
 const loading = ref(true)
 const error = ref('')
-const sourceLoading = ref(false)
-const sourceError = ref('')
 const history = ref<SyncHistory[]>([])
 const historyLoading = ref(false)
 const historyError = ref('')
@@ -261,101 +258,29 @@ const columns = computed<DataTableColumns<RepoInfo>>(() => [
     key: 'actions',
     width: 220,
     render: (row) =>
-      h(
-        'div',
-        { class: 'flex flex-wrap gap-1' },
-        row.is_archived
-          ? [
-              h(
-                NButton,
-                { size: 'small', secondary: true, type: 'primary', onClick: () => restoreRow(row) },
-                { default: () => '恢复' },
-              ),
-            ]
-          : [
-              h(
-                NButton,
-                { size: 'small', secondary: true, type: 'primary', onClick: () => openSync(row, 'repo') },
-                { default: () => '立即同步' },
-              ),
-              h(
-                NButton,
-                { size: 'small', secondary: true, onClick: () => openEdit(row) },
-                { default: () => '设置' },
-              ),
-              h(
-                NButton,
-                { size: 'small', secondary: true, type: 'error', onClick: () => confirmDelete(row) },
-                { default: () => '删除' },
-              ),
-            ],
-      ),
-  },
-])
-
-function sourceName(source: SourceInfo): string {
-  return source.name || source.full_name || `数据源 #${source.id}`
-}
-
-function shortCommit(commit: unknown): string {
-  return typeof commit === 'string' && commit ? commit.slice(0, 8) : '—'
-}
-
-const sourceColumns = computed<DataTableColumns<SourceInfo>>(() => [
-  { title: 'ID', key: 'id', width: 70 },
-  { title: '名称', key: 'name', width: 160, ellipsis: { tooltip: true }, render: (row) => sourceName(row) },
-  {
-    title: '地址',
-    key: 'repo_url',
-    minWidth: 200,
-    ellipsis: { tooltip: true },
-    render: (row) => row.url || row.repo_url || row.full_name || '—',
-  },
-  { title: '角色', key: 'role', width: 100, render: (row) => roleTag(row.role ?? (row.is_fork ? 'fork' : undefined)) },
-  {
-    title: '上游 / Fork',
-    key: 'upstream',
-    width: 150,
-    ellipsis: { tooltip: true },
-    render: (row) => row.upstream || row.fork_of || '—',
-  },
-  { title: '分支', key: 'branch', width: 100, render: (row) => row.branch || '—' },
-  {
-    title: '基准 Commit',
-    key: 'base_commit',
-    width: 130,
-    render: (row) => h('code', { class: 'text-xs' }, shortCommit(row.base_commit)),
-  },
-  {
-    title: '定时同步',
-    key: 'auto_sync',
-    width: 210,
-    render: () =>
-      h(
-        NTag,
-        { size: 'small', type: 'default', bordered: false },
-        { default: () => '由部署层 scheduler 控制' },
-      ),
-  },
-  {
-    title: '操作',
-    key: 'source_actions',
-    width: 150,
-    render: (row) =>
       h('div', { class: 'flex flex-wrap gap-1' }, [
         h(
           NButton,
-          { size: 'tiny', secondary: true, type: 'primary', onClick: () => openSync(row, 'source') },
-          { default: () => '预检' },
+          { size: 'small', secondary: true, type: 'primary', onClick: () => openSync(row, 'repo') },
+          { default: () => '立即同步' },
         ),
         h(
           NButton,
-          { size: 'tiny', secondary: true, type: 'warning', onClick: () => openSync(row, 'source') },
-          { default: () => '同步' },
+          { size: 'small', secondary: true, onClick: () => openEdit(row) },
+          { default: () => '设置' },
+        ),
+        h(
+          NButton,
+          { size: 'small', secondary: true, type: 'error', onClick: () => confirmDelete(row) },
+          { default: () => '删除' },
         ),
       ]),
   },
 ])
+
+function shortCommit(commit: unknown): string {
+  return typeof commit === 'string' && commit ? commit.slice(0, 8) : '—'
+}
 
 const historyColumns = computed<DataTableColumns<SyncHistory>>(() => [
   { title: '时间', key: 'started_at', width: 150, render: (row) => formatDate(row.started_at) || '—' },
@@ -403,82 +328,32 @@ async function loadRepos() {
   }
 }
 
-/**
- * 删除仓库：默认归档（保留同步历史与来源文件），也可以选择彻底删除。
- * 彻底删除只有在该仓库没有同步历史/来源文件时才会成功，否则后端返回 409
- * 并提示改用归档——不会静默丢数据。
- */
+/** 删除仓库：真删除，连同该仓库的同步记录与来源文件一起清理。 */
 function confirmDelete(row: RepoInfo) {
-  dialog.warning({
+  dialog.error({
     title: '删除仓库',
     content:
-      `「${row.full_name || row.name}」将不再出现在列表中，定时同步会关闭。默认归档：同步历史与来源文件全部保留，可随时恢复。`,
-    positiveText: '归档（推荐）',
+      `确定要删除「${row.full_name || row.name}」吗？该仓库与它的同步记录、来源文件会一并删除，` +
+      '并从列表中移除（数据源读的是同一份数据，也会消失）。题库题目、练习与答题记录不受影响。',
+    positiveText: '删除',
     negativeText: '取消',
-    onPositiveClick: () => archiveRow(row),
+    onPositiveClick: () => deleteRow(row),
   })
 }
 
-async function archiveRow(row: RepoInfo) {
+async function deleteRow(row: RepoInfo) {
   lifecycleBusy.value = row.id
   try {
     const result = await adminApi.deleteRepo(row.id)
-    message.success(result.message || '已归档')
-    await Promise.all([loadRepos(), loadSchedule()])
+    message.success(result.message || '仓库已删除')
+    await Promise.all([loadRepos(), loadSchedule(), loadHistory()])
   } catch (e) {
-    message.error(e instanceof ApiError ? e.message : '归档仓库失败')
+    message.error(e instanceof ApiError ? e.message : '删除仓库失败')
   } finally {
     lifecycleBusy.value = null
   }
 }
 
-async function restoreRow(row: RepoInfo) {
-  lifecycleBusy.value = row.id
-  try {
-    const result = await adminApi.restoreRepo(row.id)
-    message.success(result.message || '已恢复')
-    await Promise.all([loadRepos(), loadSchedule()])
-  } catch (e) {
-    message.error(e instanceof ApiError ? e.message : '恢复仓库失败')
-  } finally {
-    lifecycleBusy.value = null
-  }
-}
-
-/** 在编辑弹窗里彻底删除（仅当仓库没有子记录时可用，409 会显示后端原因）。 */
-async function hardDeleteRow(row: RepoInfo) {
-  dialog.error({
-    title: '彻底删除仓库',
-    content: `确定要彻底删除「${row.full_name || row.name}」吗？此操作不可恢复；只有没有同步历史和来源文件的仓库才能彻底删除。`,
-    positiveText: '彻底删除',
-    negativeText: '取消',
-    onPositiveClick: async () => {
-      lifecycleBusy.value = row.id
-      try {
-        const result = await adminApi.deleteRepo(row.id, true)
-        message.success(result.message || '已彻底删除')
-        await Promise.all([loadRepos(), loadSchedule()])
-      } catch (e) {
-        message.error(e instanceof ApiError ? e.message : '彻底删除失败')
-      } finally {
-        lifecycleBusy.value = null
-      }
-    },
-  })
-}
-
-async function loadSources() {
-  sourceLoading.value = true
-  sourceError.value = ''
-  try {
-    sources.value = await adminApi.listSources()
-  } catch {
-    // Keep the section empty when the source list cannot be loaded
-    sources.value = []
-  } finally {
-    sourceLoading.value = false
-  }
-}
 
 async function loadHistory() {
   historyLoading.value = true
@@ -638,7 +513,7 @@ function targetId(target: RepoInfo | SourceInfo): number {
 }
 
 function targetName(target: RepoInfo | SourceInfo): string {
-  return 'name' in target ? target.name : sourceName(target as SourceInfo)
+  return target.name || target.full_name || `#${target.id}`
 }
 
 async function runSync(dryRun: boolean) {
@@ -656,7 +531,7 @@ async function runSync(dryRun: boolean) {
     cacheReport(id, targetName(target), result, dryRun)
     showSyncChoice.value = false
     message.success(dryRun ? '预检完成，未写入数据库' : '同步完成')
-    await Promise.all([loadRepos(), loadSources(), loadHistory()])
+    await Promise.all([loadRepos(), loadHistory()])
   } catch (e) {
     message.error(e instanceof ApiError ? e.message : dryRun ? '预检失败' : '同步失败')
   } finally {
@@ -666,7 +541,6 @@ async function runSync(dryRun: boolean) {
 
 onMounted(() => {
   void loadRepos()
-  void loadSources()
   void loadHistory()
   void loadSchedule()
 })
@@ -676,7 +550,7 @@ onMounted(() => {
   <div class="min-w-0">
     <PageHeader title="数据源管理" subtitle="管理主仓库/Fork、上游与基准 Commit，执行手动或定时同步">
       <template #extra>
-        <n-button size="small" secondary :loading="loading || sourceLoading || historyLoading" @click="loadRepos(); loadSources(); loadHistory()">
+        <n-button size="small" secondary :loading="loading || historyLoading" @click="loadRepos(); loadHistory()">
           刷新
         </n-button>
         <n-button size="small" type="primary" @click="openRegister">注册仓库</n-button>
@@ -732,30 +606,6 @@ onMounted(() => {
           :data="schedule"
           :loading="scheduleLoading"
           :row-key="(row: SyncScheduleEntry) => row.repository_id"
-          :bordered="false"
-          size="small"
-        />
-      </div>
-    </DataCard>
-
-    <DataCard>
-      <div class="flex items-center justify-between border-b border-border px-4 py-3">
-        <h2 class="text-sm font-semibold text-ink">数据源（含 Fork/上游/基准 Commit）</h2>
-        <span class="text-xs text-muted">共 {{ sources.length }} 个数据源</span>
-      </div>
-      <div class="p-4">
-        <loading-state v-if="sourceLoading && sources.length === 0" message="正在加载数据源…" />
-        <error-state v-else-if="sourceError" :message="sourceError" @retry="loadSources" />
-        <empty-state
-          v-else-if="sources.length === 0"
-          message="后端暂未提供数据源列表（/admin/sources），以下仓库列表仍可使用"
-        />
-        <n-data-table
-          v-else
-          :columns="sourceColumns"
-          :data="sources"
-          :loading="sourceLoading"
-          :row-key="(row: SourceInfo) => row.id"
           :bordered="false"
           size="small"
         />
@@ -910,7 +760,7 @@ onMounted(() => {
             secondary
             type="error"
             :loading="lifecycleBusy === editTarget.id"
-            @click="hardDeleteRow(editTarget)"
+            @click="confirmDelete(editTarget)"
           >
             彻底删除
           </n-button>

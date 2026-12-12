@@ -94,7 +94,8 @@
 | --- | --- | --- |
 | GET | `/admin/stats` | `{users, questions, papers, exams, sessions, answers, logs, distill_pending, repositories, occurrences}` |
 | POST | `/admin/search/rebuild` | 重建 FTS5 索引，返回重建行数 |
-| GET | `/admin/repos` | 仓库列表 |
+| GET | `/admin/repos` | 仓库列表（仓库列表与数据源是**同一份数据**，`/admin/sources` 只是该列表的别名） |
+| DELETE | `/admin/repos/{repo_id}` | 默认**真删除**：仓库行、它的同步历史（`sync_history`）、变更明细（`sync_changes`）、来源文件（`source_files`）一并删除，子仓库的 `parent_repository_id` 置空；题库题目/试卷/答题记录不受影响。`?archive=true` 改为软删（隐藏但保留记录，`POST /admin/repos/{repo_id}/restore` 可恢复）；列表每次直接查库，删除后立即生效，无需重启 |
 | POST | `/admin/repos` | `{name?, full_name, url, branch?, role?, parent_repository_id?, upstream_full_name?, auto_sync_enabled?, sync_interval_minutes?, source_dir?}` 登记仓库（主仓库 `role=primary`，上游 `role=upstream`，Fork 用 `parent_repository_id` 指向父仓库） |
 | PATCH | `/admin/repos/{repo_id}` | `{branch?, role?, enabled?, parent_repository_id?, upstream_full_name?, auto_sync_enabled?, sync_interval_minutes?}` 修改分支/血缘/定时同步；父仓库必须存在且不能是自身（400），`sync_interval_minutes` 必须 ≥1（400） |
 | GET | `/admin/sync/schedule` | 各仓库定时同步状态：`[{repository_id, full_name, branch, role, auto_sync_enabled, sync_interval_minutes, last_auto_sync_at, next_due_at, is_due}]` |

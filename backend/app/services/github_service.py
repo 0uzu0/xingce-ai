@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -228,6 +228,35 @@ def repository_usage(db: Session, repo: GithubRepository) -> dict[str, int]:
     return {"sync_history": int(history_count or 0), "source_files": int(file_count or 0)}
 
 
+def delete_repository(db: Session, repo: GithubRepository) -> dict[str, int]:
+    """Delete a repository together with the rows that exist only for it.
+
+    The question bank is global (``questions``/``exam_papers`` keep their own
+    rows), so removing a repository never loses imported questions or answer
+    history. What goes away is the sync bookkeeping — ``sync_changes``,
+    ``sync_history`` — and the per-repository ``source_files`` links. Forked
+    repositories stay independent: their lineage falls back to the plain
+    ``upstream_full_name`` string, so ``parent_repository_id`` is cleared
+    instead of cascading.
+    """
+    usage = repository_usage(db, repo)
+    history_ids = list(
+        db.scalars(select(SyncHistory.id).where(SyncHistory.repository_id == repo.id))
+    )
+    if history_ids:
+        db.execute(delete(SyncChange).where(SyncChange.history_id.in_(history_ids)))
+        db.execute(delete(SyncHistory).where(SyncHistory.id.in_(history_ids)))
+    db.execute(delete(SourceFile).where(SourceFile.repository_id == repo.id))
+    db.execute(
+        update(GithubRepository)
+        .where(GithubRepository.parent_repository_id == repo.id)
+        .values(parent_repository_id=None)
+    )
+    db.delete(repo)
+    db.flush()
+    return usage
+
+
 def list_syncs(db: Session) -> list[SyncHistory]:
     return list(db.scalars(select(SyncHistory).order_by(SyncHistory.id.desc()).limit(100)))
 
@@ -293,7 +322,13 @@ def sync_repository(
     source.mkdir(parents=True, exist_ok=True)
     history = SyncHistory(repository_id=repo.id, status="running", started_at=datetime.now())
     db.add(history)
-    db.flush()
+    # Commit the "running" row *before* the slow git work starts. SQLite allows a
+    # single writer: keeping the insert uncommitted would hold the write lock
+    # across a clone/fetch and every other writer (worker, scheduler, another
+    # admin request) would fail with "database is locked" once its busy timeout
+    # expires. The row is updated to success/failed at the end of the run, so a
+    # crash in between still leaves a visible "running" entry.
+    db.commit()
     changes: list[dict[str, Any]] = []
     try:
         if local_path is None:
@@ -353,5 +388,8 @@ def sync_repository(
         history.status = "failed"
         history.error = str(exc)
         history.finished_at = datetime.now()
-        db.flush()
+        # Persist the failure instead of leaving the row at "running": the
+        # running row was already committed above, so a rollback would hide the
+        # error from the history list.
+        db.commit()
         raise

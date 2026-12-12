@@ -9,7 +9,7 @@ import pytest
 from test_backend import _admin, client, db_session, isolated_db  # noqa: F401  (pytest fixtures)
 
 from app.config import settings
-from app.models import Question
+from app.models import Question, SyncHistory
 from app.services import github_service
 
 PAPER = """---
@@ -129,3 +129,40 @@ def test_sync_repository_imports_staged_corpus_and_records_commit(
     assert report2.commit == _git(remote_repo, "rev-parse", "HEAD")
     assert report2.changes[-1]["details"]["added"] == 1
     assert isolated_db.query(Question).count() == 2
+
+
+def test_sync_repository_releases_the_write_lock_before_git_work(
+    isolated_db, monkeypatch  # noqa: F811
+):
+    """The "running" row is committed before the (slow) git step.
+
+    SQLite permits one writer: keeping the SyncHistory insert inside the open
+    transaction would hold the write lock across a clone/fetch, and any other
+    writer - the background worker, the scheduler, a second admin request -
+    would fail with "database is locked" once its busy timeout expired.
+    """
+    repo = github_service.register_repository(
+        isolated_db,
+        name="0uzu0/xingcezhenti-lock",
+        url="https://example.invalid/xingce.git",
+        branch="main",
+    )
+    isolated_db.commit()
+    observed: dict[str, object] = {}
+
+    def fake_refresh(_repo, _source):
+        observed["in_transaction"] = isolated_db.in_transaction()
+        observed["statuses"] = [row.status for row in isolated_db.query(SyncHistory).all()]
+        raise RuntimeError("git unavailable")
+
+    monkeypatch.setattr(github_service, "refresh_from_remote", fake_refresh)
+
+    with pytest.raises(RuntimeError, match="git unavailable"):
+        github_service.sync_repository(isolated_db, repo)
+
+    assert observed["in_transaction"] is False
+    assert observed["statuses"] == ["running"]
+    isolated_db.expire_all()
+    rows = isolated_db.query(SyncHistory).all()
+    assert [row.status for row in rows] == ["failed"]
+    assert "git unavailable" in (rows[0].error or "")
