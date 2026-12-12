@@ -1,6 +1,6 @@
 # 专项任务 05 · 增量更新链路 — 完成报告
 
-> 关联需求：`docs/remaining-tasks.md` 专项任务 05。
+> 关联需求：`docs/task06-remaining-tasks.md` 专项任务 05。
 > 关联验收：`.e2e/t05_e2e.py`（端到端脚本，35 项检查）+ `backend/tests/test_task05_*.py`（10 个测试文件）。
 > 生成日期：2026-12-11。
 

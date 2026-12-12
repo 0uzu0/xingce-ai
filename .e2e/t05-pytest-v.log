@@ -1,0 +1,19 @@
+﻿============================= test session starts =============================
+collected 119 items / 90 deselected / 29 selected
+
+backend\tests\test_task05_distill_state_machine.py ....                  [ 13%]
+backend\tests\test_task05_e2e_real_corpus.py .                           [ 17%]
+backend\tests\test_task05_importer.py ...                                [ 27%]
+backend\tests\test_task05_incremental_idempotency.py .....               [ 44%]
+backend\tests\test_task05_knowledge_aggregation.py ...                   [ 55%]
+backend\tests\test_task05_parser_qid_diff.py .....                       [ 72%]
+backend\tests\test_task05_sync_diff.py ....s                             [ 89%]
+backend\tests\test_task05_update_approval.py ...                         [100%]
+
+============================== warnings summary ===============================
+backend\.venv\Lib\site-packages\starlette\testclient.py:40
+  D:\deepseek-chat\xingce-ai\backend\.venv\Lib\site-packages\starlette\testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+========== 28 passed, 1 skipped, 90 deselected, 1 warning in 16.39s ===========

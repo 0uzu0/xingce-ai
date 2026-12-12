@@ -21,13 +21,14 @@ docker compose up -d            # 网页 http://<NAS-IP>:8080
 
 
 ## 目录
-- `backend/app`：应用包（配置、数据库、模型、API、服务）。
-- `backend/migrations`：Alembic 环境及初始迁移 `0001_initial.py`（26 张业务表，与 `app.models` 逐列一致）。
-- `backend/tests`：pytest 用例（认证、导入幂等、检索、答题/考试/错题/收藏/知识卡、历史保留）。
-- `frontend`：Vue 3 + Vite 前端；`frontend/nginx.conf` 负责 SPA 路由与 `/api` 反向代理。
+- `backend/app`：应用包（配置、数据库、模型、API、服务）。同步链路集中在 `services/sync_facade.py`、`sync_diff_service.py`、`importer.py`、`distill_worker.py`、`knowledge_aggregation_service.py`、`publish_service.py`、`sync_report_service.py`。
+- `backend/migrations`：Alembic 环境与 5 个迁移（`0001_initial` → `0005_task06_sync_models`），`alembic upgrade head` 与 `app.models` 逐列一致。
+- `backend/tests`：pytest 用例 23 个文件 / 155 项（认证、导入幂等、qid 差异、蒸馏状态机、知识聚合与审核、发布批次、同步报告、答题/考试/错题/收藏、历史保留、迁移一致性）。
+- `frontend`：Vue 3 + Vite 前端（36 个视图、25 个组件、14 个 vitest 用例文件 / 129 项）；`frontend/nginx.conf` 负责 SPA 路由与 `/api` 反向代理。
 - `deploy`：Docker Compose（GHCR 镜像）、本地构建 override 与环境示例（api healthcheck + web 依赖健康后启动）。
-- `docs`：`deployment.md`（部署）、`deploy-ugreen.md`（绿联 NAS）、`api.md`（接口契约）、`ui-spec.md`（前端设计规范）。
-- `scripts/verify_e2e.py`：端到端验收脚本（真实题库导入 + 全接口冒烟）。
+- `docs`：`deployment.md`（部署）、`deploy-ugreen.md`（绿联 NAS）、`api.md`（接口契约）、`ui-spec.md`（前端设计规范）、`design/`（架构图与页面原型）、`task0*-*report.md`（各专项任务验收报告）。
+- `scripts`：`verify_e2e.py`（真实题库导入 + 全接口冒烟）、`sync_corpus.py`、`upgrade_db.py`、`backup_db.py` / `restore_db.py`、`verify_data_task06.py`。
+- `.e2e`：可复现的验收脚本与运行报告（`t05_e2e.py`、`acceptance.py`、`perf.py`、`mock_llm.py` 及对应 `*.json` / `*.log`）。数据库副本与临时探针不入库。
 
 ## 本地启动
 ```bash
@@ -56,9 +57,11 @@ New-Item -ItemType Junction -Path data\source\xingcezhenti -Target <已有题库
 # 端到端：导入 → 幂等复导入 → 一致性 → FTS/LIKE 检索 → HTTP 全流程 → 历史保留
 backend\.venv\Scripts\python.exe scripts\verify_e2e.py
 
-# 单元/集成测试（19 项，无题库语料时也可跑）
+# 单元/集成测试（155 项，无题库语料时也可跑；1 项语料相关用例自动跳过）
 cd backend; .venv\Scripts\python.exe -m pytest -q
 ```
+
+最近一次全量校验（2026-12-12，当前 `main`）：后端 `pytest -q` **155 项（154 通过 / 1 跳过）**，前端 `tsc --noEmit` 通过、`vitest run` **129/129**、`vite build` 通过，`alembic upgrade head` 在空库上顺序执行 5 个迁移无错。
 
 最近一次实测（真实题库 `xingcezhenti`，上游 `main` = `3016728e6f8e07e335904b849435f2f116893e48`）：
 - 导入：437 套试卷、3370 道题、8418 条题目出现记录、3564 个版本快照、294 个材料块、5604 张图片；二次导入 `0 added / 0 modified`。
@@ -66,6 +69,19 @@ cd backend; .venv\Scripts\python.exe -m pytest -q
 - 检索：`下列说法` 走 FTS5 trigram（5 命中），`逻辑` 走 LIKE 回退（5 命中）。
 - 同步：`POST /api/v1/admin/repos` 注册仓库后 `POST /api/v1/admin/repos/{id}/sync` 会用 `git clone --depth 1` 落到 `XINGCE_GITHUB_STAGING_PATH/<owner__repo>`，再次同步走 `git fetch` + `reset --hard FETCH_HEAD`，并把 commit sha 记入 `github_repositories.last_sync_commit`；本次实测首次同步导入 3370 题，第二次同步 commit 未变、`added=0 / modified=0`。
 - 流程：注册登录、练习自动保存/交卷、考试报告、错题本（答错自动入册）、收藏、统计、本地 AI 讲解、管理员统计与索引重建、复导入后学习历史保留，全部通过。
+
+## 题库增量更新链路
+`POST /api/v1/admin/sync`（diff → apply）→ 蒸馏队列（`distill_worker`）→ 知识聚合/关联 → 审核 → 发布批次 → 报告。实测一次真实增量（`.e2e/t05_e2e.py`，35 项检查全通过）：
+
+| 阶段 | 结果 |
+| --- | --- |
+| 差异检测 | 按 qid + 内容双 hash 比对：新增 1 / 修改 1（答案 D→C，旧版本保留并追加新版本）/ 删除 1（置 `is_archived`）/ 未变 3368（其中 1 题仅格式变化 → 判 `unchanged`，不入队） |
+| 蒸馏 | 入队 2；成功 1；失败 0；待审核 1（十段齐全但与更新后答案不一致）→ 人工批准后发布 |
+| 知识层 | 新增知识卡 1 张、知识关联 1 条；`question_fts` 3371 行无缺失 |
+| 一致性 | `integrity_check=ok`、`foreign_key_check=0`、重复 qid=0；历史答题/错题/收藏 3/3/3 全程未变 |
+| 报告 | `docs/sync-update-report-<date>.md` + `docs/sync-report-<date>.json`，可在蒸馏结束后 `POST /api/v1/admin/sync/report/{id}/refresh` 覆盖刷新为最终统计 |
+
+要点：只对新增与实质修改的题目入队蒸馏（仅格式变化不入队）；蒸馏结果必须十段齐全且自洽，否则置 `review_required` 进入审核队列；任何阶段异常都保留旧版本、不覆盖正式数据。详见 [docs/task05-final-report.md](docs/task05-final-report.md)。
 
 ## 约束
 - `questions.qid` 唯一；同步只允许按 qid 增量更新，不覆盖用户学习数据；正式数据保护：同步不覆盖官方题源内容。

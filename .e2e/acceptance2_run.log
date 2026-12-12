@@ -1,0 +1,22 @@
+[PASS] 1 后端启动 uvicorn 启动 + /health :: HTTP 200 {'status': 'ok', 'questions': 3371, 'papers': 438} (102ms)
+[PASS] 3 管理员登录 POST /auth/login (admin) :: HTTP 200 token=yes
+[PASS] 3b 管理员身份 GET /auth/me role=admin :: HTTP 200 role=admin
+[PASS] 3c 管理端只读接口 GET /admin/stats :: HTTP 200 keys=['answers', 'distill_pending', 'logs', 'occurrences', 'papers', 'questions', 'repositories', 'sessions']
+[PASS] 4 普通用户 注册 + 登录 :: register HTTP 200; login HTTP 200 token=yes
+[PASS] 4b 学生身份 GET /auth/me role=student :: HTTP 200 role=student
+[PASS] 4c 越权拦截 学生访问 admin 接口应 403 :: HTTP 403 detail=Insufficient role
+[PASS] 5 练习闭环 抽题 → 答题 → 交卷 :: session HTTP 200 id=1 题数=5 已答=3 finish=True
+[PASS] 5b 考试闭环 生成试卷 → 提交答案 :: POST /exams HTTP 200 id=2 题数=10 提交=1
+[PASS] 6 知识卡 GET cards/points/relations :: cards HTTP 200 条数=0; points=0; relations=0
+[PASS] 7 搜索 GET /search?q=资料分析 :: HTTP 200 命中=10
+[PASS] 8 增量同步 POST /admin/repos/1/sync?dry_run=true :: HTTP 200 commit=3016728e6f8e07e335904b849435f2f116893e48 changes=0 protected=True
+[PASS] 8b 同步历史 GET /admin/sync/history :: HTTP 200 记录数=6
+[PASS] 9 增量蒸馏 enqueue(question_id=1) → process → success :: enqueue HTTP 200 id=1; process={"scheduled": true, "message": "distill processing scheduled in background"}; 任务 success=1; 模型调用增量=1
+[PASS] 9b 蒸馏任务表 GET /admin/distill 状态分布 :: HTTP 200 {'success': 1}
+[PASS] 10 日志 GET /admin/logs 有真实写入 :: logs HTTP 200 条数=5; summary={"levels": {"INFO": 9, "WARNING": 0, "ERROR": 0}, "daily": [{"date": "2026-12-05", "count": 0}, {"date": "2026-12-06", "count": 0}, {"date": "2026-12-07", "coun
+[PASS] 2 前端页面 静态站点 index + 首屏资源 :: index HTTP 200 资源=2 ['/assets/index-DdmZGwEN.js:200', '/assets/index-D1GEO5VD.css:200'] (108ms)
+
+=== 17/17 项通过 ===
+http 调用记录 28 条 → .e2e/acceptance_report.json
+
+[stderr]

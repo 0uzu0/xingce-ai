@@ -1,0 +1,38 @@
+INFO:     Started server process [26144]
+INFO:     Waiting for application startup.
+{"timestamp": "2026-12-11T10:14:36.279072+00:00", "level": "INFO", "logger": "xingce.schema", "message": "reconciled legacy sync_changes columns"}
+{"timestamp": "2026-12-11T10:14:36.415493+00:00", "level": "INFO", "logger": "xingce.auth", "message": "bootstrap administrator ensured"}
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8099 (Press CTRL+C to quit)
+INFO:     127.0.0.1:53166 - "GET /api/v1/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53168 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53169 - "POST /api/v1/auth/register HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53171 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+{"timestamp": "2026-12-11T10:14:37.170766+00:00", "level": "INFO", "logger": "xingce", "message": "practice_started", "context": {"user_id": 3, "session_id": 1, "mode": "sequential", "questions": 3}}
+INFO:     127.0.0.1:53172 - "POST /api/v1/practice/sessions HTTP/1.1" 200 OK
+{"timestamp": "2026-12-11T10:14:37.217749+00:00", "level": "INFO", "logger": "xingce", "message": "answer_saved", "context": {"user_id": 3, "session_id": 1, "question_id": 1556, "has_gold": true}}
+INFO:     127.0.0.1:53173 - "POST /api/v1/practice/sessions/1/answers HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53174 - "POST /api/v1/favorites HTTP/1.1" 200 OK
+{"timestamp": "2026-12-11T10:14:37.242743+00:00", "level": "INFO", "logger": "xingce", "message": "answer_saved", "context": {"user_id": 3, "session_id": 1, "question_id": 1554, "has_gold": true}}
+INFO:     127.0.0.1:53175 - "POST /api/v1/practice/sessions/1/answers HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53176 - "POST /api/v1/favorites HTTP/1.1" 200 OK
+{"timestamp": "2026-12-11T10:14:37.287918+00:00", "level": "INFO", "logger": "xingce", "message": "answer_saved", "context": {"user_id": 3, "session_id": 1, "question_id": 1569, "has_gold": true}}
+INFO:     127.0.0.1:53177 - "POST /api/v1/practice/sessions/1/answers HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53178 - "POST /api/v1/favorites HTTP/1.1" 200 OK
+{"timestamp": "2026-12-11T10:14:37.328708+00:00", "level": "INFO", "logger": "xingce", "message": "session_submitted", "context": {"user_id": 3, "session_id": 1, "correct": 0, "total": 3, "has_score_rule": false, "auto_submitted": false}}
+INFO:     127.0.0.1:53179 - "POST /api/v1/practice/sessions/1/finish HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53181 - "POST /api/v1/admin/repos HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53182 - "GET /api/v1/admin/sync/diff?repo_id=2&base_commit=3016728e6f8e07e335904b849435f2f116893e48&head_commit=ade37454ca751d5ce85d88b9116ef8e64e4eb2cb HTTP/1.1" 200 OK
+{"timestamp": "2026-12-11T10:14:51.861227+00:00", "level": "INFO", "logger": "xingce", "message": "corpus_imported", "context": {"source": "D:\\deepseek-chat\\.e2e-t05\\staging\\t05__local-corpus", "added": 1, "modified": 1, "materials": 294, "questions": 3370}}
+INFO:     127.0.0.1:53190 - "POST /api/v1/admin/sync/apply?repo_id=2&base_commit=3016728e6f8e07e335904b849435f2f116893e48&head_commit=ade37454ca751d5ce85d88b9116ef8e64e4eb2cb&enqueue=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63594 - "POST /api/v1/knowledge/points HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63595 - "POST /api/v1/admin/distill/process HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63596 - "GET /api/v1/admin/distill?limit=50 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63600 - "GET /api/v1/admin/distill?limit=50 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63601 - "GET /api/v1/admin/knowledge/pending?limit=200 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63602 - "POST /api/v1/admin/knowledge/1/review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63603 - "POST /api/v1/admin/publish/build HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63604 - "GET /api/v1/admin/publish/2/validate HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63605 - "POST /api/v1/admin/publish/2/publish HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63607 - "POST /api/v1/admin/sync/report/7/refresh HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63608 - "GET /api/v1/admin/sync/report/7 HTTP/1.1" 200 OK

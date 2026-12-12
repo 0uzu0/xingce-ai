@@ -37,8 +37,14 @@ deploy/.env
 .DS_Store
 Thumbs.db
 
-# Local verification scratch space
-.e2e/
+# Local verification scratch space.
+# The reproducible scripts and their run reports are committed as acceptance
+# evidence (docs/task0*-*report.md cite them); DB copies, dumps and ad-hoc
+# probes stay local.
+.e2e/*
+!.e2e/*.py
+!.e2e/*.json
+!.e2e/*.log
 backend/pytest-of-*/
 pytest-of-*/
 backend/xingce-dbg-*/
@@ -47,6 +53,7 @@ backend/.pytest-tmp/
 .pytest-tmp/
 backend/tmp*/
 .tmp_*
+.tmp-*/
 .tc*.txt
 
 # pip leftovers

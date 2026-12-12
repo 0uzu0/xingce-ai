@@ -1,0 +1,79 @@
+﻿=== 0. prepared database copy + full staging clone ===
+python.exe : Note: switching to 'ade37454ca751d5ce85d88b9116ef8e64e4eb2cb'.
+所在位置 行:1 字符: 160
++ ... \xingce-ai; & backend\.venv\Scripts\python.exe .e2e\t05_e2e.py 2>&1 | ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Note: switching...ef8e64e4eb2cb'.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+[PASS] database copy ready :: questions=3371
+=== 1. start mock model + backend copy ===
+[PASS] backend reachable :: {'status': 'ok', 'questions': 3371, 'papers': 438}
+=== 2. login admin + seed pseudo user history ===
+[PASS] practice + favourite history seeded :: before={'user_answers': 0, 'wrong_questions': 0, 'favorites': 0} after={'user_answers': 3, 'wrong_questions': 3, 'favorites': 3}
+[PASS] wrongbook captured :: 3
+=== 3. register repository and diff real commits ===
+[PASS] repository registered :: t05/local-corpus
+[PASS] diff sees 1 added :: added
+[PASS] diff sees answer change :: {'qid': '11226616', 'change_type': 'modified', 'fields': ['answer', 'normalized_hash', 'substantive_hash'], 'from_path': '04-������ϵ/2025���Ϻ��й���Ա¼�ÿ��ԡ��в⡷�⣨A�ࣩ�����ѻ���棩.md', 'to_path': '04-������ϵ/2025���Ϻ��й���Ա¼�ÿ��ԡ��в⡷�⣨A�ࣩ�����ѻ���棩.md'}
+[PASS] diff sees 1 deleted :: deleted
+[PASS] diff keeps whitespace-only question out of the substantive set :: unchanged
+=== 4. apply incremental update ===
+Traceback (most recent call last):
+  File "D:\deepseek-chat\xingce-ai\.e2e\t05_e2e.py", line 81, in http
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\ZT\AppData\Roaming\uv\python\cpython-3.12.14-windows-x86_64-none\Lib\urllib\request.py", line 215, in 
+urlopen
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\ZT\AppData\Roaming\uv\python\cpython-3.12.14-windows-x86_64-none\Lib\urllib\request.py", line 521, in 
+open
+    response = meth(req, response)
+               ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\ZT\AppData\Roaming\uv\python\cpython-3.12.14-windows-x86_64-none\Lib\urllib\request.py", line 630, in 
+http_response
+    response = self.parent.error(
+               ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\ZT\AppData\Roaming\uv\python\cpython-3.12.14-windows-x86_64-none\Lib\urllib\request.py", line 559, in 
+error
+    return self._call_chain(*args)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\ZT\AppData\Roaming\uv\python\cpython-3.12.14-windows-x86_64-none\Lib\urllib\request.py", line 492, in 
+_call_chain
+    result = func(*args)
+             ^^^^^^^^^^^
+  File "C:\Users\ZT\AppData\Roaming\uv\python\cpython-3.12.14-windows-x86_64-none\Lib\urllib\request.py", line 639, in 
+http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 500: Internal Server Error
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "D:\deepseek-chat\xingce-ai\.e2e\t05_e2e.py", line 260, in main
+    apply = http("POST", f"/admin/sync/apply?repo_id={repo_id}&base_commit={BASE_COMMIT}&head_commit={HEAD_COMMIT}&enqu
+eue=true", token=token, payload={})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\deepseek-chat\xingce-ai\.e2e\t05_e2e.py", line 85, in http
+    raise RuntimeError(f"{method} {path} -> {exc.code}: {body[:600]}") from exc
+RuntimeError: POST /admin/sync/apply?repo_id=2&base_commit=3016728e6f8e07e335904b849435f2f116893e48&head_commit=ade3745
+4ca751d5ce85d88b9116ef8e64e4eb2cb&enqueue=true -> 500: {"detail":"internal server error","code":"internal_error","error
+_code":50000,"message":"internal server error","request_id":"95d000d6068c4c8c8e03b81846de7184"}

@@ -1,0 +1,368 @@
+{
+  "generated_at": "2026-12-11T16:28:59",
+  "passed": 17,
+  "total": 17,
+  "results": [
+    {
+      "item": "1 后端启动",
+      "name": "uvicorn 启动 + /health",
+      "ok": true,
+      "evidence": "HTTP 200 {'status': 'ok', 'questions': 3371, 'papers': 438} (102ms)",
+      "body": {
+        "status": "ok",
+        "questions": 3371,
+        "papers": 438
+      }
+    },
+    {
+      "item": "3 管理员登录",
+      "name": "POST /auth/login (admin)",
+      "ok": true,
+      "evidence": "HTTP 200 token=yes",
+      "has_token": true
+    },
+    {
+      "item": "3b 管理员身份",
+      "name": "GET /auth/me role=admin",
+      "ok": true,
+      "evidence": "HTTP 200 role=admin"
+    },
+    {
+      "item": "3c 管理端只读接口",
+      "name": "GET /admin/stats",
+      "ok": true,
+      "evidence": "HTTP 200 keys=['answers', 'distill_pending', 'logs', 'occurrences', 'papers', 'questions', 'repositories', 'sessions']"
+    },
+    {
+      "item": "4 普通用户",
+      "name": "注册 + 登录",
+      "ok": true,
+      "evidence": "register HTTP 200; login HTTP 200 token=yes",
+      "email": "student1796977736@task06.example.com"
+    },
+    {
+      "item": "4b 学生身份",
+      "name": "GET /auth/me role=student",
+      "ok": true,
+      "evidence": "HTTP 200 role=student"
+    },
+    {
+      "item": "4c 越权拦截",
+      "name": "学生访问 admin 接口应 403",
+      "ok": true,
+      "evidence": "HTTP 403 detail=Insufficient role"
+    },
+    {
+      "item": "5 练习闭环",
+      "name": "抽题 → 答题 → 交卷",
+      "ok": true,
+      "evidence": "session HTTP 200 id=1 题数=5 已答=3 finish=True",
+      "session_id": 1,
+      "answered": 3,
+      "questions": 5
+    },
+    {
+      "item": "5b 考试闭环",
+      "name": "生成试卷 → 提交答案",
+      "ok": true,
+      "evidence": "POST /exams HTTP 200 id=2 题数=10 提交=1",
+      "exam_id": 2
+    },
+    {
+      "item": "6 知识卡",
+      "name": "GET cards/points/relations",
+      "ok": true,
+      "evidence": "cards HTTP 200 条数=0; points=0; relations=0",
+      "cards": 0,
+      "points": 0
+    },
+    {
+      "item": "7 搜索",
+      "name": "GET /search?q=资料分析",
+      "ok": true,
+      "evidence": "HTTP 200 命中=10",
+      "hits": 10
+    },
+    {
+      "item": "8 增量同步",
+      "name": "POST /admin/repos/1/sync?dry_run=true",
+      "ok": true,
+      "evidence": "HTTP 200 commit=3016728e6f8e07e335904b849435f2f116893e48 changes=0 protected=True",
+      "dry_run": true
+    },
+    {
+      "item": "8b 同步历史",
+      "name": "GET /admin/sync/history",
+      "ok": true,
+      "evidence": "HTTP 200 记录数=6",
+      "rows": 6
+    },
+    {
+      "item": "9 增量蒸馏",
+      "name": "enqueue(question_id=1) → process → success",
+      "ok": true,
+      "evidence": "enqueue HTTP 200 id=1; process={\"scheduled\": true, \"message\": \"distill processing scheduled in background\"}; 任务 success=1; 模型调用增量=1",
+      "task_id": 1,
+      "mock_calls_delta": 1
+    },
+    {
+      "item": "9b 蒸馏任务表",
+      "name": "GET /admin/distill 状态分布",
+      "ok": true,
+      "evidence": "HTTP 200 {'success': 1}",
+      "statuses": {
+        "success": 1
+      }
+    },
+    {
+      "item": "10 日志",
+      "name": "GET /admin/logs 有真实写入",
+      "ok": true,
+      "evidence": "logs HTTP 200 条数=5; summary={\"levels\": {\"INFO\": 9, \"WARNING\": 0, \"ERROR\": 0}, \"daily\": [{\"date\": \"2026-12-05\", \"count\": 0}, {\"date\": \"2026-12-06\", \"count\": 0}, {\"date\": \"2026-12-07\", \"coun",
+      "log_rows": 5
+    },
+    {
+      "item": "2 前端页面",
+      "name": "静态站点 index + 首屏资源",
+      "ok": true,
+      "evidence": "index HTTP 200 资源=2 ['/assets/index-DdmZGwEN.js:200', '/assets/index-D1GEO5VD.css:200'] (108ms)",
+      "assets": 2
+    }
+  ],
+  "findings": [
+    {
+      "id": "DEF-1",
+      "severity": "P1",
+      "where": "backend/app/services/sync_facade.py:29-40",
+      "title": "POST /admin/sync 对已存在的仓库永远返回 400",
+      "detail": "repo 命中后 else 分支 raise BadRequestError('name or full_name/url is required')，实测已存在仓库 local corpus 返回 HTTP 400 {'detail': 'name or full_name/url is required', 'code': 'bad_request', 'error_code': 40000, 'message': 'name or full_name/url is required', 'request_id': '07f56f4dc7db453889e4508df4902938'}",
+      "impact": "管理端『同步』按钮对已登记仓库不可用，只能改调 /admin/repos/{id}/sync"
+    }
+  ],
+  "http_log": [
+    {
+      "step": "1",
+      "method": "GET",
+      "url": "/health",
+      "status": 200,
+      "ms": 101.5,
+      "detail": "{\"status\": \"ok\", \"questions\": 3371, \"papers\": 438}"
+    },
+    {
+      "step": "3",
+      "method": "POST",
+      "url": "/auth/login",
+      "status": 200,
+      "ms": 98.2,
+      "detail": "{\"access_token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyIiwicm9sZSI6ImFkbWluIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc5Njk3NzczNiwiZXhwIjoxNzk2OTgxMzM2fQ.vc7ZAIQQKzf6QW18wOuwvv9X_qPaOoBVNUMoSyPVz6M\", \"token_type\": \"b"
+    },
+    {
+      "step": "3b",
+      "method": "GET",
+      "url": "/auth/me",
+      "status": 200,
+      "ms": 40.6,
+      "detail": "{\"id\": 2, \"email\": \"admin@task06.example.com\", \"full_name\": \"Administrator\", \"role\": \"admin\", \"is_active\": true, \"created_at\": \"2026-12-11T08:28:55\"}"
+    },
+    {
+      "step": "3c",
+      "method": "GET",
+      "url": "/admin/stats",
+      "status": 200,
+      "ms": 38.3,
+      "detail": "{\"questions\": 3371, \"papers\": 438, \"occurrences\": 8418, \"users\": 2, \"sessions\": 0, \"answers\": 0, \"logs\": 0, \"repositories\": 1, \"distill_pending\": 0}"
+    },
+    {
+      "step": "4",
+      "method": "POST",
+      "url": "/auth/register",
+      "status": 200,
+      "ms": 95.7,
+      "detail": "{\"id\": 3, \"email\": \"student1796977736@task06.example.com\", \"full_name\": \"验收学生\", \"role\": \"student\", \"is_active\": true, \"created_at\": \"2026-12-11T08:28:56\"}"
+    },
+    {
+      "step": "4",
+      "method": "POST",
+      "url": "/auth/login",
+      "status": 200,
+      "ms": 95.2,
+      "detail": "{\"access_token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIzIiwicm9sZSI6InN0dWRlbnQiLCJ0eXBlIjoiYWNjZXNzIiwiaWF0IjoxNzk2OTc3NzM2LCJleHAiOjE3OTY5ODEzMzZ9.vyeFNMRbetzqpFANPrKG0F8LppLrooVjeeoL65hzNf4\", \"token_type\": "
+    },
+    {
+      "step": "4b",
+      "method": "GET",
+      "url": "/auth/me",
+      "status": 200,
+      "ms": 34.2,
+      "detail": "{\"id\": 3, \"email\": \"student1796977736@task06.example.com\", \"full_name\": \"验收学生\", \"role\": \"student\", \"is_active\": true, \"created_at\": \"2026-12-11T08:28:56\"}"
+    },
+    {
+      "step": "4c",
+      "method": "GET",
+      "url": "/admin/stats",
+      "status": 403,
+      "ms": 34.6,
+      "detail": "{\"detail\": \"Insufficient role\", \"code\": \"forbidden\", \"error_code\": 40300, \"message\": \"Insufficient role\", \"request_id\": \"5a2a867aaafb43b8a15f018dcd5e58a4\"}"
+    },
+    {
+      "step": "5",
+      "method": "POST",
+      "url": "/practice/sessions",
+      "status": 200,
+      "ms": 70.5,
+      "detail": "{\"id\": 1, \"session_id\": 1, \"user_id\": 3, \"paper_id\": null, \"status\": \"in_progress\", \"mode\": \"random\", \"requested_mode\": \"random\", \"mode_source\": \"explicit\", \"server_now\": \"2026-12-11T08:28:56.975907Z\", \"started_at\": \"202"
+    },
+    {
+      "step": "5",
+      "method": "POST",
+      "url": "/practice/sessions/1/answers",
+      "status": 200,
+      "ms": 52.7,
+      "detail": "{\"session_id\": 1, \"question_id\": 2377, \"qid\": \"13504506\", \"answer\": \"A\", \"correct\": false, \"is_correct\": false, \"marked\": false, \"saved\": true}"
+    },
+    {
+      "step": "5",
+      "method": "POST",
+      "url": "/practice/sessions/1/answers",
+      "status": 200,
+      "ms": 80.3,
+      "detail": "{\"session_id\": 1, \"question_id\": 1342, \"qid\": \"16070308\", \"answer\": \"A\", \"correct\": false, \"is_correct\": false, \"marked\": false, \"saved\": true}"
+    },
+    {
+      "step": "5",
+      "method": "POST",
+      "url": "/practice/sessions/1/answers",
+      "status": 200,
+      "ms": 57.8,
+      "detail": "{\"session_id\": 1, \"question_id\": 599, \"qid\": \"15418890\", \"answer\": \"A\", \"correct\": false, \"is_correct\": false, \"marked\": false, \"saved\": true}"
+    },
+    {
+      "step": "5",
+      "method": "POST",
+      "url": "/practice/sessions/1/finish",
+      "status": 200,
+      "ms": 57.2,
+      "detail": "{\"session_id\": 1, \"paper_id\": null, \"id\": 1, \"total\": 5, \"answered\": 3, \"correct\": 0, \"accuracy\": 0.0, \"has_score_rule\": false, \"score\": null, \"score_json\": {}, \"mode\": \"random\", \"duration_seconds\": 1, \"items\": [{\"questi"
+    },
+    {
+      "step": "5b",
+      "method": "POST",
+      "url": "/exams",
+      "status": 200,
+      "ms": 397.3,
+      "detail": "{\"id\": 2, \"session_id\": 2, \"user_id\": 3, \"paper_id\": null, \"status\": \"in_progress\", \"mode\": \"exam\", \"requested_mode\": \"exam\", \"mode_source\": \"legacy\", \"server_now\": \"2026-12-11T08:28:57.619114Z\", \"started_at\": \"2026-12-1"
+    },
+    {
+      "step": "5b",
+      "method": "POST",
+      "url": "/exams/2/submit",
+      "status": 200,
+      "ms": 57.0,
+      "detail": "{\"session_id\": 2, \"paper_id\": null, \"id\": 2, \"total\": 10, \"answered\": 0, \"correct\": 0, \"accuracy\": 0.0, \"has_score_rule\": false, \"score\": null, \"score_json\": {}, \"mode\": \"exam\", \"duration_seconds\": 0, \"items\": [{\"questio"
+    },
+    {
+      "step": "6",
+      "method": "GET",
+      "url": "/knowledge/cards",
+      "status": 200,
+      "ms": 44.2,
+      "detail": "[]"
+    },
+    {
+      "step": "6",
+      "method": "GET",
+      "url": "/knowledge/points",
+      "status": 200,
+      "ms": 35.6,
+      "detail": "[]"
+    },
+    {
+      "step": "6",
+      "method": "GET",
+      "url": "/knowledge/relations",
+      "status": 200,
+      "ms": 50.3,
+      "detail": "[]"
+    },
+    {
+      "step": "7",
+      "method": "GET",
+      "url": "/search",
+      "status": 200,
+      "ms": 40.4,
+      "detail": "{\"total\": 497, \"items\": [{\"id\": 3280, \"qid\": \"18643712\", \"module\": \"资料分析\", \"second_level\": \"综合\", \"question_type\": \"综合\", \"stem\": \"2025年1~5月，全国新能源乘用车月均销售多少万辆？\", \"options\": {\"A\": \"83\", \"B\": \"87　✅\", \"C\": \"91\", \"D\": \"95\"}, \"a"
+    },
+    {
+      "step": "8",
+      "method": "POST",
+      "url": "/admin/repos/1/sync",
+      "status": 200,
+      "ms": 46.0,
+      "detail": "{\"repository\": \"local/corpus\", \"branch\": \"local\", \"commit\": \"3016728e6f8e07e335904b849435f2f116893e48\", \"changes\": [], \"protected\": true, \"official_overwritten\": false, \"blocked\": false}"
+    },
+    {
+      "step": "8c",
+      "method": "POST",
+      "url": "/admin/sync",
+      "status": 400,
+      "ms": 44.5,
+      "detail": "{\"detail\": \"name or full_name/url is required\", \"code\": \"bad_request\", \"error_code\": 40000, \"message\": \"name or full_name/url is required\", \"request_id\": \"07f56f4dc7db453889e4508df4902938\"}"
+    },
+    {
+      "step": "8b",
+      "method": "GET",
+      "url": "/admin/sync/history",
+      "status": 200,
+      "ms": 37.6,
+      "detail": "{\"items\": [{\"id\": 6, \"repository_id\": 1, \"commit_sha\": null, \"status\": \"dry_run\", \"started_at\": \"2026-12-11T16:28:57.901429\", \"finished_at\": \"2026-12-11T16:28:57.904793\", \"error\": null, \"summary_json\": {\"repository\": \"lo"
+    },
+    {
+      "step": "9",
+      "method": "POST",
+      "url": "/admin/distill/enqueue",
+      "status": 200,
+      "ms": 42.6,
+      "detail": "{\"id\": 1, \"status\": \"pending\", \"question_id\": 1}"
+    },
+    {
+      "step": "9",
+      "method": "POST",
+      "url": "/admin/distill/process",
+      "status": 200,
+      "ms": 42.5,
+      "detail": "{\"scheduled\": true, \"message\": \"distill processing scheduled in background\"}"
+    },
+    {
+      "step": "9",
+      "method": "GET",
+      "url": "/admin/distill",
+      "status": 200,
+      "ms": 43.0,
+      "detail": "[{\"id\": 1, \"task_id\": 1, \"qid\": \"11348561\", \"question_id\": 1, \"question_version_id\": 1, \"question_version_no\": 1, \"status\": \"success\", \"task_type\": \"distill\", \"source_id\": \"11348561\", \"model_name\": null, \"prompt_version_"
+    },
+    {
+      "step": "9b",
+      "method": "GET",
+      "url": "/admin/distill",
+      "status": 200,
+      "ms": 36.0,
+      "detail": "[{\"id\": 1, \"task_id\": 1, \"qid\": \"11348561\", \"question_id\": 1, \"question_version_id\": 1, \"question_version_no\": 1, \"status\": \"success\", \"task_type\": \"distill\", \"source_id\": \"11348561\", \"model_name\": null, \"prompt_version_"
+    },
+    {
+      "step": "10",
+      "method": "GET",
+      "url": "/admin/logs",
+      "status": 200,
+      "ms": 37.4,
+      "detail": "{\"items\": [{\"id\": 9, \"level\": \"INFO\", \"message\": \"github_sync\", \"context\": {\"repository\": \"local/corpus\", \"protected\": true, \"dry_run\": true}, \"created_at\": \"2026-12-11T08:28:57\"}, {\"id\": 8, \"level\": \"INFO\", \"message\": \""
+    },
+    {
+      "step": "10",
+      "method": "GET",
+      "url": "/admin/logs/summary",
+      "status": 200,
+      "ms": 39.0,
+      "detail": "{\"levels\": {\"INFO\": 9, \"WARNING\": 0, \"ERROR\": 0}, \"daily\": [{\"date\": \"2026-12-05\", \"count\": 0}, {\"date\": \"2026-12-06\", \"count\": 0}, {\"date\": \"2026-12-07\", \"count\": 0}, {\"date\": \"2026-12-08\", \"count\": 0}, {\"date\": \"2026-1"
+    }
+  ]
+}

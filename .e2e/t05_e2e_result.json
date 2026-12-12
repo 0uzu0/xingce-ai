@@ -1,0 +1,229 @@
+{
+  "checks": [
+    {
+      "name": "database copy ready",
+      "ok": true,
+      "detail": "questions=3371"
+    },
+    {
+      "name": "backend reachable",
+      "ok": true,
+      "detail": {
+        "status": "ok",
+        "questions": 3371,
+        "papers": 438
+      }
+    },
+    {
+      "name": "practice + favourite history seeded",
+      "ok": true,
+      "detail": "before={'user_answers': 0, 'wrong_questions': 0, 'favorites': 0} after={'user_answers': 3, 'wrong_questions': 3, 'favorites': 3}"
+    },
+    {
+      "name": "wrongbook captured",
+      "ok": true,
+      "detail": 3
+    },
+    {
+      "name": "repository registered",
+      "ok": true,
+      "detail": "t05/local-corpus"
+    },
+    {
+      "name": "diff sees 1 added",
+      "ok": true,
+      "detail": "added"
+    },
+    {
+      "name": "diff sees answer change",
+      "ok": true,
+      "detail": {
+        "qid": "11226616",
+        "change_type": "modified",
+        "fields": [
+          "answer",
+          "normalized_hash",
+          "substantive_hash"
+        ],
+        "from_path": "04-数量关系/2025年上海市公务员录用考试《行测》题（A类）（网友回忆版）.md",
+        "to_path": "04-数量关系/2025年上海市公务员录用考试《行测》题（A类）（网友回忆版）.md"
+      }
+    },
+    {
+      "name": "diff sees 1 deleted",
+      "ok": true,
+      "detail": "deleted"
+    },
+    {
+      "name": "diff keeps whitespace-only question out of the substantive set",
+      "ok": true,
+      "detail": "unchanged"
+    },
+    {
+      "name": "apply counts",
+      "ok": true,
+      "detail": {
+        "added": 1,
+        "modified": 1,
+        "deleted": 1,
+        "unchanged": 3368,
+        "enqueued": 2
+      }
+    },
+    {
+      "name": "only substantive changes enqueued",
+      "ok": true,
+      "detail": 2
+    },
+    {
+      "name": "changed question keeps old version + gains new one",
+      "ok": true,
+      "detail": 2
+    },
+    {
+      "name": "deleted question archived, not destroyed",
+      "ok": true,
+      "detail": "is_archived=1"
+    },
+    {
+      "name": "history rows untouched after apply",
+      "ok": true,
+      "detail": "favorites=3"
+    },
+    {
+      "name": "format-only question not enqueued",
+      "ok": true,
+      "detail": "0 tasks"
+    },
+    {
+      "name": "distillation finished for both queued questions",
+      "ok": true,
+      "detail": {
+        "11226616": "review_required",
+        "99999001": "success"
+      }
+    },
+    {
+      "name": "distillation never re-ran the format-only question",
+      "ok": true,
+      "detail": [
+        "11226616",
+        "99999001"
+      ]
+    },
+    {
+      "name": "distill call log recorded",
+      "ok": true,
+      "detail": "2 model calls"
+    },
+    {
+      "name": "knowledge cards pending review",
+      "ok": true,
+      "detail": 1
+    },
+    {
+      "name": "all pending cards approved",
+      "ok": true,
+      "detail": 1
+    },
+    {
+      "name": "knowledge cards written",
+      "ok": true,
+      "detail": 1
+    },
+    {
+      "name": "knowledge relations written",
+      "ok": true,
+      "detail": 1
+    },
+    {
+      "name": "retrieval index (FTS) rows intact",
+      "ok": true,
+      "detail": 3371
+    },
+    {
+      "name": "batch validates",
+      "ok": true,
+      "detail": true
+    },
+    {
+      "name": "batch published",
+      "ok": true,
+      "detail": "published"
+    },
+    {
+      "name": "markdown + json report written",
+      "ok": true,
+      "detail": [
+        "sync-update-report-2026-12-11.md",
+        "sync-report-2026-12-11.json"
+      ]
+    },
+    {
+      "name": "report carries add/modify/archive counts",
+      "ok": true,
+      "detail": "Chinese section header present"
+    },
+    {
+      "name": "refreshed report carries live distill statistics",
+      "ok": true,
+      "detail": {
+        "success": 1,
+        "failed": 0,
+        "review_required": 1,
+        "pending": 0,
+        "running": 0,
+        "total": 2
+      }
+    },
+    {
+      "name": "update_reports row written",
+      "ok": true,
+      "detail": 1
+    },
+    {
+      "name": "sqlite integrity ok",
+      "ok": true,
+      "detail": [
+        [
+          "ok"
+        ]
+      ]
+    },
+    {
+      "name": "no foreign-key violations",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "no duplicate active qid",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "user history fully preserved",
+      "ok": true,
+      "detail": "answers=3 wrong=3 fav=3"
+    },
+    {
+      "name": "archived row still resolvable for history",
+      "ok": true,
+      "detail": "archived row kept"
+    },
+    {
+      "name": "old answer snapshot preserved in version 1",
+      "ok": true,
+      "detail": [
+        [
+          1,
+          "{\"answer\": \"D\"}"
+        ],
+        [
+          2,
+          "{\"answer\": \"C\"}"
+        ]
+      ]
+    }
+  ],
+  "ok": true
+}

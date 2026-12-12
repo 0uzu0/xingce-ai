@@ -1,0 +1,10 @@
+﻿[PASS] 1 首页首屏加载 :: index+2 个首屏资源本地总耗时 8ms（阈值 2000ms）
+[PASS] 2 抽题接口 P95 :: 100 次 POST /practice/sessions P95=41ms 平均=26ms（阈值 300ms）
+[PASS] 3 答题接口 P95 :: 200 次 POST answers P95=36ms 平均=18ms 成功=200/200（阈值 200ms）
+[PASS] 4 搜索接口 P95 :: 50 次 GET /search P95=25ms 平均=9ms（阈值 500ms）
+[PASS] 5 知识卡查询 P95 :: 150 次知识卡/知识点/关联查询 P95=25ms 平均=7ms（阈值 300ms）
+[PASS] 6 分页列表 P95 :: 50 页 GET /questions P95=35ms 平均=15ms（阈值 300ms）
+[PASS] 7 50 并发错误率 :: 50 并发 × 10 请求 = 500 次，耗时 4.5s，非 2xx=0 错误率=0.00%（阈值 <1%）
+[PASS] 8 检索索引重建 :: POST /admin/search/rebuild HTTP 200 耗时=1281ms（阈值 10s）
+
+=== 性能 8/8 项达标 ===
