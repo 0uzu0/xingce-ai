@@ -66,3 +66,5 @@ backend/.tmp_*
 backend/smoke*.db
 backend/.tmp_*.db
 
+
+.tmp/
