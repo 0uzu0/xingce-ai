@@ -57,11 +57,11 @@ New-Item -ItemType Junction -Path data\source\xingcezhenti -Target <已有题库
 # 端到端：导入 → 幂等复导入 → 一致性 → FTS/LIKE 检索 → HTTP 全流程 → 历史保留
 backend\.venv\Scripts\python.exe scripts\verify_e2e.py
 
-# 单元/集成测试（155 项，无题库语料时也可跑；1 项语料相关用例自动跳过）
+# 单元/集成测试（157 项，无题库语料时也可跑；1 项语料相关用例自动跳过）
 cd backend; .venv\Scripts\python.exe -m pytest -q
 ```
 
-最近一次全量校验（2026-12-12，当前 `main`）：后端 `pytest -q` **155 项（154 通过 / 1 跳过）**，前端 `tsc --noEmit` 通过、`vitest run` **129/129**、`vite build` 通过，`alembic upgrade head` 在空库上顺序执行 5 个迁移无错。
+最近一次全量校验（2026-12-12，当前 `main`）：后端 `pytest` **157 项（156 通过 / 1 跳过）**，前端 `tsc --noEmit` 通过、`vitest run` **129/129**、`vite build` 通过，`alembic upgrade head` 在空库上顺序执行 6 个迁移无错。
 
 最近一次实测（真实题库 `xingcezhenti`，上游 `main` = `3016728e6f8e07e335904b849435f2f116893e48`）：
 - 导入：437 套试卷、3370 道题、8418 条题目出现记录、3564 个版本快照、294 个材料块、5604 张图片；二次导入 `0 added / 0 modified`。
@@ -82,6 +82,13 @@ cd backend; .venv\Scripts\python.exe -m pytest -q
 | 报告 | `docs/sync-update-report-<date>.md` + `docs/sync-report-<date>.json`，可在蒸馏结束后 `POST /api/v1/admin/sync/report/{id}/refresh` 覆盖刷新为最终统计 |
 
 要点：只对新增与实质修改的题目入队蒸馏（仅格式变化不入队）；蒸馏结果必须十段齐全且自洽，否则置 `review_required` 进入审核队列；任何阶段异常都保留旧版本、不覆盖正式数据。详见 [docs/task05-final-report.md](docs/task05-final-report.md)。
+
+### 定时同步、人工审核与影响分析
+
+- **按仓库定时同步**：`PATCH /api/v1/admin/repos/{id}` 设置 `auto_sync_enabled` 与 `sync_interval_minutes`（默认 1440 分钟）；`GET /api/v1/admin/sync/schedule` 查看每个仓库是否到期、下次到期时间。自动触发由 API 进程内循环完成（`XINGCE_AUTO_SYNC_ENABLED=1`，`XINGCE_AUTO_SYNC_TICK_SECONDS=60`，默认关闭），也可手动 `POST /api/v1/admin/sync/run-due`；单个仓库失败不影响其它仓库，失败同样记录 `last_auto_sync_at` 避免热循环。到期仓库走**增量**路径（`sync_diff_service.apply_repository_sync`）：拉取远程、比较上次同步 commit 与 HEAD 的 qid 级差异，只导入变更（新增/改版/归档），仅为实质变化入队蒸馏，成功后推进 `last_sync_commit`，下一次不会重复处理同一区间；带 `source_dir` 的本地目录源仍走幂等全量导入。
+- **数据源血缘**：注册 Fork 时用 `parent_repository_id` 指向父仓库、`upstream_full_name` 记录上游 owner/repo；自引用或父仓库不存在返回 400。
+- **人工审核**：蒸馏结果十段不全、缺答案、缺图或解析疑似有误时任务置 `review_required`；`POST /api/v1/admin/distill/tasks/{id}/approve|reject`（前端「蒸馏任务」页「通过 / 驳回」）人工裁决——通过后任务转 `success` 并立即聚合知识卡（新版本进入待发布审核），驳回转 `failed` 且**不**聚合。
+- **影响分析**：`GET /api/v1/admin/knowledge/impact?qids=...` 返回受影响考点/知识卡/关联 id、是否需要重建检索索引，以及可直接归档的 Markdown 报告（前端「知识卡审核」页「影响分析」）。
 
 ## 约束
 - `questions.qid` 唯一；同步只允许按 qid 增量更新，不覆盖用户学习数据；正式数据保护：同步不覆盖官方题源内容。

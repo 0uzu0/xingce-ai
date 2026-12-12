@@ -84,6 +84,15 @@ def _default_client(db: Session, task: DistillTask) -> Callable[[dict[str, Any]]
     return client
 
 
+def _task_review_flags(task: DistillTask) -> list[Any]:
+    """Review flags stored on the task payload, safe for any JSON shape."""
+    payload = _json_loads(task.output_json)
+    if not isinstance(payload, dict):
+        return []
+    flags = payload.get("review_flags")
+    return list(flags) if isinstance(flags, list) else []
+
+
 def list_tasks(
     db: Session, status: str | None = None, qid: str | None = None, limit: int = 100
 ) -> list[dict[str, Any]]:
@@ -108,6 +117,12 @@ def list_tasks(
             "prompt_version_name": getattr(task, "prompt_version_name", None),
             "retry_count": int(getattr(task, "retry_count", 0) or 0),
             "error_message": task.error_message,
+            "review_status": getattr(task, "review_status", None),
+            "review_flags": (
+                _task_review_flags(task)
+                if task.status == REVIEW_REQUIRED_STATUS
+                else []
+            ),
             "created_at": task.created_at.isoformat() if task.created_at else None,
             "started_at": task.started_at.isoformat() if getattr(task, "started_at", None) else None,
             "completed_at": task.completed_at.isoformat() if getattr(task, "completed_at", None) else None,
@@ -386,6 +401,100 @@ def cancel_task(db: Session, task_id: int) -> dict[str, Any]:
     task.locked_by = None
     db.flush()
     return {"task_id": int(task.id), "status": task.status}
+
+
+def approve_task(
+    db: Session, task_id: int, reviewer: str, note: str | None = None
+) -> dict[str, Any]:
+    """Human approval of a ``review_required`` task.
+
+    Approval is the only path that lets a flagged payload reach aggregation:
+    the stored ``output_json`` is kept as-is (the reviewer accepts it), the task
+    becomes ``success`` and its knowledge card version is created pending
+    publication — exactly like an unflagged distill.
+
+    Args:
+        db: Active session; the caller owns commit/rollback.
+        task_id: Distill task primary key.
+        reviewer: Reviewer identity for the audit fields.
+        note: Optional reviewer note stored on the task.
+
+    Returns:
+        ``{"task_id", "status", "review_status", "reviewed_by"}``.
+
+    Raises:
+        BadRequestError: when the task is not awaiting review or has no payload.
+        NotFoundError: when the task does not exist.
+    """
+    from app.errors import BadRequestError
+
+    task = _get_task(db, task_id)
+    if task.status != REVIEW_REQUIRED_STATUS:
+        raise BadRequestError(f"cannot approve a {task.status} task")
+    payload = _json_loads(task.output_json)
+    if not isinstance(payload, dict) or not payload:
+        raise BadRequestError("task has no distill payload to approve")
+    payload["review_flags"] = list(payload.get("review_flags") or [])
+    if note:
+        payload["review_note"] = str(note)
+    task.output_json = json.dumps(payload, ensure_ascii=False)
+    try:
+        aggregate_task(db, task)
+    except Exception as exc:  # noqa: BLE001 - the caller rolls back the session
+        raise BadRequestError(f"aggregation failed after approval: {exc}") from exc
+    task.status = "success"
+    task.review_status = "approved"
+    task.reviewed_by = reviewer
+    task.reviewed_at = _now()
+    task.completed_at = _now()
+    task.error_message = None
+    task.locked_by = None
+    db.flush()
+    return {
+        "task_id": int(task.id),
+        "status": task.status,
+        "review_status": task.review_status,
+        "reviewed_by": reviewer,
+    }
+
+
+def reject_task(
+    db: Session, task_id: int, reviewer: str, reason: str | None = None
+) -> dict[str, Any]:
+    """Reject a ``review_required`` task; it stays retryable but never aggregates.
+
+    Args:
+        db: Active session; the caller owns commit/rollback.
+        task_id: Distill task primary key.
+        reviewer: Reviewer identity for the audit fields.
+        reason: Optional rejection reason.
+
+    Returns:
+        ``{"task_id", "status", "review_status", "reviewed_by"}``.
+
+    Raises:
+        BadRequestError: when the task is not awaiting review.
+        NotFoundError: when the task does not exist.
+    """
+    from app.errors import BadRequestError
+
+    task = _get_task(db, task_id)
+    if task.status != REVIEW_REQUIRED_STATUS:
+        raise BadRequestError(f"cannot reject a {task.status} task")
+    task.status = "failed"
+    task.review_status = "rejected"
+    task.reviewed_by = reviewer
+    task.reviewed_at = _now()
+    task.completed_at = _now()
+    task.error_message = ("review rejected: " + str(reason or "")).strip()[:2000]
+    task.locked_by = None
+    db.flush()
+    return {
+        "task_id": int(task.id),
+        "status": task.status,
+        "review_status": task.review_status,
+        "reviewed_by": reviewer,
+    }
 
 
 def reprocess_by_qid(db: Session, qid: str, question_version_id: int | None = None) -> list[dict[str, Any]]:

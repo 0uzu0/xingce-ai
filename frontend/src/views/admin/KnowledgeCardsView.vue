@@ -14,8 +14,9 @@ import {
   useMessage,
 } from 'naive-ui'
 import * as knowledgeApi from '@/api/knowledge'
+import * as adminApi from '@/api/admin'
 import { ApiError } from '@/api'
-import type { KnowledgeCard, KnowledgePoint } from '@/types/api'
+import type { KnowledgeCard, KnowledgeImpactReport, KnowledgePoint } from '@/types/api'
 import PageHeader from '@/components/common/PageHeader.vue'
 import StatCard from '@/components/common/StatCard.vue'
 import DataCard from '@/components/common/DataCard.vue'
@@ -53,6 +54,12 @@ const showCreate = ref(false)
 const submitting = ref(false)
 const formError = ref('')
 const form = reactive<CreateForm>({ point_id: null, title: '', content: '', status: 'draft' })
+
+const showImpact = ref(false)
+const impactQids = ref('')
+const impactLoading = ref(false)
+const impactError = ref('')
+const impact = ref<KnowledgeImpactReport | null>(null)
 
 const statusMeta: Record<string, { label: string; tone: StatusTone }> = {
   published: { label: '已发布', tone: 'success' },
@@ -147,7 +154,35 @@ function openCreate() {
 }
 
 function reviewNotReady() {
-  message.warning('审核接口待后端实现')
+  message.warning('知识卡版本审核请在「知识审核」页按版本操作；本页不再提供假审核按钮')
+}
+
+function openImpact() {
+  impactQids.value = ''
+  impactError.value = ''
+  impact.value = null
+  showImpact.value = true
+}
+
+async function runImpact() {
+  const qids = impactQids.value
+    .split(/[\s,，;；]+/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+  if (qids.length === 0) {
+    impactError.value = '请输入至少一个 qid（可用逗号、空格或换行分隔）'
+    return
+  }
+  impactLoading.value = true
+  impactError.value = ''
+  impact.value = null
+  try {
+    impact.value = await adminApi.knowledgeImpact(qids)
+  } catch (e) {
+    impactError.value = e instanceof ApiError ? e.message : '影响分析失败'
+  } finally {
+    impactLoading.value = false
+  }
 }
 
 async function submitCreate() {
@@ -196,6 +231,7 @@ onMounted(() => {
     <PageHeader title="知识卡审核" subtitle="知识卡总览、全文查看与新建">
       <template #extra>
         <n-button size="small" secondary :loading="loading" @click="load">刷新</n-button>
+        <n-button size="small" secondary @click="openImpact">影响分析</n-button>
         <n-button size="small" type="primary" @click="openCreate">新建知识卡</n-button>
       </template>
     </PageHeader>
@@ -243,8 +279,7 @@ onMounted(() => {
                 </p>
                 <div class="mt-3 flex flex-wrap items-center gap-1">
                   <n-button size="tiny" secondary @click="openDetail(card)">查看全文</n-button>
-                  <n-button size="tiny" type="primary" secondary @click="reviewNotReady">通过</n-button>
-                  <n-button size="tiny" type="error" secondary @click="reviewNotReady">驳回</n-button>
+                  <n-button size="tiny" secondary @click="reviewNotReady">版本审核</n-button>
                 </div>
               </div>
             </DataCard>
@@ -309,5 +344,49 @@ onMounted(() => {
         </div>
       </n-form>
     </n-modal>
+    <n-modal v-model:show="showImpact" preset="card" title="知识变更影响分析" class="w-[min(760px,94vw)]">
+      <n-form label-placement="top">
+        <n-form-item label="题目 qid（逗号/空格/换行分隔）" required>
+          <n-input
+            v-model:value="impactQids"
+            type="textarea"
+            :rows="2"
+            placeholder="例如：2024-gk-001, 2024-gk-002"
+          />
+        </n-form-item>
+        <div class="flex justify-end">
+          <n-button type="primary" :loading="impactLoading" @click="runImpact">生成影响报告</n-button>
+        </div>
+      </n-form>
+      <n-alert v-if="impactError" type="error" :bordered="false" class="mt-3">{{ impactError }}</n-alert>
+      <template v-if="impact">
+        <div class="mt-4 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+          <div class="rounded border border-border px-3 py-2">
+            <div class="text-muted">受影响题目</div>
+            <div class="text-base font-semibold text-ink">{{ impact.affected_question_count }}</div>
+          </div>
+          <div class="rounded border border-border px-3 py-2">
+            <div class="text-muted">考点</div>
+            <div class="text-base font-semibold text-ink">{{ impact.point_ids.length }}</div>
+          </div>
+          <div class="rounded border border-border px-3 py-2">
+            <div class="text-muted">知识卡</div>
+            <div class="text-base font-semibold text-ink">{{ impact.card_ids.length }}</div>
+          </div>
+          <div class="rounded border border-border px-3 py-2">
+            <div class="text-muted">知识关联</div>
+            <div class="text-base font-semibold text-ink">{{ impact.relation_ids.length }}</div>
+          </div>
+        </div>
+        <div class="mt-3 flex items-center gap-2">
+          <n-tag size="small" :type="impact.rebuild_required ? 'warning' : 'success'" :bordered="false">
+            {{ impact.rebuild_required ? '需要重建检索索引' : '无需重建索引' }}
+          </n-tag>
+          <span class="text-xs text-muted">qid：{{ impact.qids.join(', ') || '—' }}</span>
+        </div>
+        <pre class="mt-3 max-h-[46vh] overflow-auto whitespace-pre-wrap break-words rounded border border-border bg-slate-50 p-3 text-xs leading-5 text-ink">{{ impact.markdown }}</pre>
+      </template>
+    </n-modal>
+
   </div>
 </template>

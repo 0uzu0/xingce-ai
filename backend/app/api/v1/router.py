@@ -32,6 +32,7 @@ from app.schemas import (
     AnswerRequest,
     CreateRequest,
     DistillEnqueueRequest,
+    DistillReviewRequest,
     DistillTaskOut,
     ExamGenerateRequest,
     ExamOut,
@@ -55,6 +56,7 @@ from app.schemas import (
     RefreshRequest,
     RegisterRequest,
     RepoOut,
+    RepoSettingsUpdate,
     ReviewRequest,
     RefreshRequest,
     SyncReportOut,
@@ -491,7 +493,16 @@ def admin_register_repo(payload: SyncRequest, db: Db, admin: AdminDep):
     if not name or not payload.url:
         raise BadRequestError("name and url are required")
     repo = github_service.register_repository(
-        db, name, payload.url, payload.branch, payload.role
+        db,
+        name,
+        payload.url,
+        payload.branch,
+        payload.role,
+        parent_repository_id=payload.parent_repository_id,
+        upstream_full_name=payload.upstream_full_name,
+        auto_sync_enabled=payload.auto_sync_enabled,
+        sync_interval_minutes=payload.sync_interval_minutes,
+        source_dir=payload.source_dir,
     )
     return serialize.as_dict(repo)
 
@@ -507,6 +518,42 @@ def admin_sync_repo(repo_id: int, db: Db, admin: AdminDep, dry_run: bool = False
 @router.get("/admin/syncs", tags=["admin"])
 def admin_syncs(db: Db, admin: AdminDep):
     return github_service.list_syncs(db)
+
+
+@router.patch("/admin/repos/{repo_id}", tags=["admin"])
+def admin_update_repo(repo_id: int, payload: RepoSettingsUpdate, db: Db, admin: AdminDep):
+    """Update branch, data-source lineage or the scheduled-sync policy.
+
+    An explicit ``parent_repository_id: null`` detaches the repository from its
+    parent; any other ``null`` field is treated as "leave unchanged".
+    """
+    repo = db.get(GithubRepository, repo_id)
+    if repo is None:
+        raise NotFoundError("repository not found")
+    data = payload.model_dump(exclude_unset=True)
+    detach_parent = "parent_repository_id" in data and data["parent_repository_id"] is None
+    updates = {key: value for key, value in data.items() if value is not None}
+    repo = github_service.update_repository(db, repo, **updates)
+    if detach_parent:
+        repo.parent_repository_id = None
+        db.flush()
+    return serialize.as_dict(repo)
+
+
+@router.get("/admin/sync/schedule", tags=["admin"])
+def admin_sync_schedule(db: Db, admin: AdminDep):
+    """Per-repository scheduled-sync state: interval, last run, next due."""
+    from app.services import auto_sync_service
+
+    return auto_sync_service.schedule_overview(db)
+
+
+@router.post("/admin/sync/run-due", tags=["admin"])
+def admin_sync_run_due(db: Db, admin: AdminDep, limit: int | None = None):
+    """Run the scheduled sync for every repository that is currently due."""
+    from app.services import auto_sync_service
+
+    return auto_sync_service.run_due(db, limit=limit)
 
 
 # --------------------------------------------------------------------------- #
@@ -783,6 +830,59 @@ def admin_distill_cancel(task_id: int, db: Db, admin: AdminDep):
     from app.services.distill_worker import cancel_task
 
     return cancel_task(db, task_id)
+
+
+@router.post("/admin/distill/tasks/{task_id}/approve", tags=["admin"])
+def admin_distill_approve(
+    task_id: int, db: Db, admin: AdminDep, payload: DistillReviewRequest | None = None
+):
+    """Approve a ``review_required`` distill task and aggregate its card."""
+    from app.services.distill_worker import approve_task
+
+    reviewer = str(getattr(admin, "email", None) or "admin")
+    note = payload.note if payload else None
+    return approve_task(db, task_id, reviewer, note=note)
+
+
+@router.post("/admin/distill/tasks/{task_id}/reject", tags=["admin"])
+def admin_distill_reject(
+    task_id: int, db: Db, admin: AdminDep, payload: DistillReviewRequest | None = None
+):
+    """Reject a ``review_required`` task; its payload is never aggregated."""
+    from app.services.distill_worker import reject_task
+
+    reviewer = str(getattr(admin, "email", None) or "admin")
+    note = payload.note if payload else None
+    return reject_task(db, task_id, reviewer, reason=note)
+
+
+@router.get("/admin/knowledge/impact", tags=["admin"])
+def admin_knowledge_impact(
+    db: Db,
+    admin: AdminDep,
+    qids: str | None = None,
+    question_ids: str | None = None,
+):
+    """Knowledge-change impact analysis plus a Markdown report.
+
+    ``qids`` and ``question_ids`` are comma-separated; either may be supplied.
+    """
+    from app.services.knowledge_aggregation_service import impact_report
+
+    ids: list[int] = []
+    for raw in (question_ids or "").replace(" ", "").split(","):
+        if raw:
+            try:
+                ids.append(int(raw))
+            except ValueError as exc:
+                raise BadRequestError(f"invalid question_id: {raw}") from exc
+    names = [item for item in (qids or "").replace(" ", "").split(",") if item]
+    if names:
+        ids.extend(int(item) for item in db.scalars(select(Question.id).where(Question.qid.in_(names))))
+    ids = list(dict.fromkeys(ids))
+    if not ids:
+        raise BadRequestError("qids or question_ids is required")
+    return impact_report(db, ids)
 
 
 @router.post("/admin/distill/reprocess", tags=["admin"])

@@ -127,3 +127,15 @@ backend\.venv\Scripts\python.exe .e2e\t05_e2e.py
 ## 九、代码变更统计
 
 本轮（任务 05 全链路）相对任务 05 起始：后端 `app/` 新增/修改 6 个核心模块约 2900 行，新增端点 20+，新增测试文件 10 个；前端 3 个页面 + `api/admin.ts`。工作区累计变更（含任务 01–04/06/07 已完成部分）49 文件、+4517 / −2170 行。
+
+## 十、定时同步增量路径与真实数据 E2E（2026-12-12 补充）
+
+### 变更
+- **定时同步改为增量**：`auto_sync_service.sync_repository_now` 对 git 源调用 `sync_diff_service.apply_repository_sync`：`refresh_from_remote` 取回 HEAD → `ensure_commit` 确保浅克隆里存在基准 commit → `diff_repository(base, head)` → `apply_diff`（新增入库、修改建新版本、删除归档、仅实质变化入队蒸馏）→ `build_publish_batch` → `record_sync_history` → 推进 `repo.last_sync_commit`。此前定时任务走 `sync_facade.sync` 全量重导入：不比较 commit、不入队蒸馏、不归档、不推进 diff。
+- **旧库启动崩溃修复**：`database.ensure_additive_columns` 生成 `DEFAULT false()` 触发 SQLite 语法错误；`_column_ddl` 现将布尔默认渲染为 `0/1`，并补回归测试 `test_additive_boolean_default_renders_sqlite_literal`。
+- 带 `source_dir` 的本地目录源没有 commit 区间可比，保留幂等全量导入。
+
+### 真实数据 E2E（`.e2e/t05_schedule_e2e.py`，35/35 通过）
+- 数据：生产库 `backend/data/xingce.db` 复制到 `.e2e-t05sched/`，从真实题目（`is_archived=0` 且答案/选项/解析齐全）生成 git 语料并提交，再提交一次真实变更（1 新增 / 1 答案变更 / 1 纯格式 / 1 删除）。
+- 流程：注册仓库 → 初始同步（记录基准 commit）→ 打开定时（5 分钟）→ 回拨 `last_auto_sync_at` → `POST /admin/sync/run-due` → 断言新增 1、改版新版本、删除归档、仅 2 题入队（纯格式题 0 任务）、用户答题/错题/收藏不变 → 第二次 tick 立即退避 → mock 模型蒸馏（成功 1 / 待审核 1）→ 人工 approve → 知识卡与关联 → 影响分析 → 一致性（integrity_check/foreign_key_check/重复 qid）。
+- 运行：`backend\.venv\Scripts\python.exe .e2e\t05_schedule_e2e.py`（结果写入 `.e2e/t05_schedule_e2e_result.json`）。

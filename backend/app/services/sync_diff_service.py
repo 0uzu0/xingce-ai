@@ -348,3 +348,102 @@ def record_sync_history(
             )
         )
     return history
+
+def ensure_commit(root: Path, commit: str) -> None:
+    """Make ``commit`` locally resolvable.
+
+    Staging clones are shallow (``--depth 1``), so the commit a scheduled sync
+    starts from may not exist locally yet; fetch just that commit (or unshallow
+    as a last resort) before diffing.
+    """
+    if not commit:
+        return
+    try:
+        _run_git("cat-file", "-e", f"{commit}^{{commit}}", cwd=root)
+        return
+    except SyncError:
+        pass
+    try:
+        _run_git("fetch", "--depth", "1", "origin", commit, cwd=root)
+    except SyncError:
+        _run_git("fetch", "--unshallow", cwd=root)
+    _run_git("cat-file", "-e", f"{commit}^{{commit}}", cwd=root)
+
+
+def apply_repository_sync(
+    db: Session,
+    repo: GithubRepository,
+    *,
+    base_commit: str | None = None,
+    head_commit: str | None = None,
+    enqueue: bool = True,
+    archive_missing: bool = True,
+    refresh: bool = True,
+) -> dict[str, Any]:
+    """Incremental sync for one repository: fetch, diff, apply, record, advance.
+
+    This is the path a *scheduled* sync takes: unlike a full staging import it
+    compares the previously synced commit with the fetched HEAD, applies only
+    the qid-level changes (new versions, archives, enqueued distillation) and
+    finally advances ``repo.last_sync_commit`` so the next run does not repeat
+    the same range.
+
+    Args:
+        db: Active session; the caller owns commit/rollback.
+        repo: Repository row.
+        base_commit: Range start; defaults to the previously synced commit.
+        head_commit: Range end; defaults to the fetched remote HEAD.
+        enqueue: Enqueue distillation for substantive changes.
+        archive_missing: Archive questions deleted from the corpus.
+        refresh: Fetch the remote first (False for a pre-staged tree).
+
+    Returns:
+        The apply report with ``base_commit``/``head_commit``, batch/history ids
+        and the rendered update report.
+    """
+    from datetime import datetime
+
+    from app.services import sync_report_service
+    from app.services.publish_service import build_publish_batch
+
+    root = staging_dir_for(repo)
+    base = base_commit or repo.last_sync_commit
+    head = head_commit
+    if refresh:
+        head = refresh_from_remote(repo, root) or head
+    if not head:
+        head = _run_git("rev-parse", "HEAD", cwd=root)
+    if not base:
+        base = _run_git("rev-parse", f"{head}~1", cwd=root)
+    ensure_commit(root, base)
+
+    diff = diff_repository(db, repo, base_commit=base, head_commit=head, local_path=root)
+    report = apply_diff(db, diff, enqueue=enqueue, archive_missing=archive_missing)
+    batch = build_publish_batch(db, report.get("impact"), note=f"sync diff {repo.full_name}")
+    history = record_sync_history(db, repo, diff, report)
+    resolved_head = str(diff.get("head_commit") or head)
+    repo.last_sync_commit = resolved_head
+    repo.last_sync_at = datetime.now()
+    db.flush()
+
+    report["sync_history_id"] = int(history.id)
+    report["batch_id"] = int(batch.id)
+    report["base_commit"] = diff.get("base_commit")
+    report["head_commit"] = resolved_head
+    report["report"] = sync_report_service.generate_report(
+        db,
+        {
+            **report,
+            "counts": dict(report.get("stats") or {}),
+            "repository": repo.full_name,
+            "branch": repo.branch,
+            "base_commit": diff.get("base_commit"),
+            "head_commit": resolved_head,
+            "history_id": int(history.id),
+            "consistency": report.get("consistency") or diff.get("consistency"),
+            "exceptions": report.get("exceptions"),
+            "timing": {"enqueue": enqueue, "archive_missing": archive_missing},
+        },
+        repo=repo,
+    )
+    return report

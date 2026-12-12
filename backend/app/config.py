@@ -133,6 +133,14 @@ class Settings:
     allow_admin_self_register: bool = field(
         default_factory=lambda: _env_bool("XINGCE_ALLOW_ADMIN_SELF_REGISTER", False)
     )
+    # In-process per-repository scheduled sync (定时同步). Off by default so
+    # tests and read-only deployments never start background network work.
+    auto_sync_enabled: bool = field(
+        default_factory=lambda: _env_bool("XINGCE_AUTO_SYNC_ENABLED", AUTO_SYNC_ENABLED)
+    )
+    auto_sync_tick_seconds: int = field(
+        default_factory=lambda: int(os.getenv("XINGCE_AUTO_SYNC_TICK_SECONDS", "60"))
+    )
 
     @property
     def ai_enabled(self) -> bool:

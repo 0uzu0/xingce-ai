@@ -48,6 +48,10 @@ x-backend-env: &backend-env
   XINGCE_SECRET_KEY: ${XINGCE_SECRET_KEY:-change-me}
   XINGCE_SOURCE_PATH: /app/corpus
   XINGCE_GITHUB_STAGING_PATH: /app/data/staging
+  # Per-repository scheduled sync (Task-05): when true the API process runs a
+  # background loop calling POST /admin/sync/run-due every tick. Off by default.
+  XINGCE_AUTO_SYNC_ENABLED: ${XINGCE_AUTO_SYNC_ENABLED:-false}
+  XINGCE_AUTO_SYNC_TICK_SECONDS: ${XINGCE_AUTO_SYNC_TICK_SECONDS:-60}
   OPENAI_API_KEY: ${OPENAI_API_KEY:-}
   OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
   OPENAI_MODEL: ${OPENAI_MODEL:-}

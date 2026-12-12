@@ -145,3 +145,27 @@ def test_sync_change_insert_works_on_fresh_migrated_schema(migrated_engine):
         row = session.get(SyncChange, change.id)
         assert row is not None
         assert row.sync_id == history.id
+
+def test_additive_boolean_default_renders_sqlite_literal(tmp_path):
+    """Regression: sa.false() compiled to ``false()`` and broke startup.
+
+    ``ensure_additive_columns`` renders ``ALTER TABLE ... ADD COLUMN ...
+    DEFAULT false()`` for the new scheduled-sync flag, which SQLite rejects
+    with ``near "(": syntax error`` and takes the whole app down on boot.
+    """
+    import sqlalchemy as sa
+    from sqlalchemy import create_engine, text
+
+    from app.database import _column_ddl
+
+    engine = create_engine(f"sqlite:///{(tmp_path / 'ddl.sqlite3').as_posix()}")
+    column = sa.Column(
+        "auto_sync_enabled", sa.Boolean(), nullable=False, server_default=sa.false()
+    )
+    ddl = _column_ddl(column, engine.dialect)
+    assert "false()" not in ddl and "DEFAULT 0" in ddl, ddl
+    with engine.begin() as conn:
+        conn.exec_driver_sql("create table demo (id integer primary key)")
+        conn.exec_driver_sql(f"alter table demo add column {ddl}")
+        conn.exec_driver_sql("insert into demo (id) values (1)")
+        assert conn.exec_driver_sql("select auto_sync_enabled from demo").scalar() == 0

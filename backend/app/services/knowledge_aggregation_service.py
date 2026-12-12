@@ -825,6 +825,45 @@ def analyze_impact(db: Session, changed_question_ids: list[int]) -> dict[str, An
     }
 
 
+def impact_report(db: Session, changed_question_ids: list[int]) -> dict[str, Any]:
+    """``analyze_impact`` plus a human-readable Markdown impact report.
+
+    The report is generated from the same traversal as the JSON payload, so the
+    numbers in the document and the ids in the response can never disagree.
+
+    Args:
+        db: Active SQLAlchemy session.
+        changed_question_ids: Question primary keys whose content changed.
+
+    Returns:
+        The ``analyze_impact`` dict with an extra ``markdown`` field.
+    """
+    impact = analyze_impact(db, changed_question_ids)
+    lines = [
+        "# 知识变更影响分析报告",
+        "",
+        f"- 受影响题目数：{impact['affected_question_count']}",
+        f"- 受影响考点数：{len(impact['point_ids'])}",
+        f"- 受影响知识卡数：{len(impact['card_ids'])}",
+        f"- 受影响知识关联数：{len(impact['relation_ids'])}",
+        f"- 需要重建检索索引：{'是' if impact['rebuild_required'] else '否'}",
+        "",
+        "| 题目 | 考点 | 知识卡 | 关联 |",
+        "| --- | --- | --- | --- |",
+    ]
+    for item in impact["items"]:
+        lines.append(
+            "| {qid} | {points} | {cards} | {relations} |".format(
+                qid=item.get("qid") or item.get("question_id"),
+                points=", ".join(str(v) for v in item["point_ids"]) or "-",
+                cards=", ".join(str(v) for v in item["card_ids"]) or "-",
+                relations=", ".join(str(v) for v in item["relation_ids"]) or "-",
+            )
+        )
+    impact["markdown"] = "\n".join(lines)
+    return impact
+
+
 def review_card_version(
     db: Session, version_id: int, approved: bool, reviewer: str
 ) -> dict[str, Any]:

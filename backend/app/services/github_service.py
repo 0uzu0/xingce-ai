@@ -101,14 +101,83 @@ class SyncReport:
 
 
 def register_repository(
-    db: Session, name: str, url: str, branch: str = "main", role: str = "staging"
+    db: Session,
+    name: str,
+    url: str,
+    branch: str = "main",
+    role: str = "staging",
+    *,
+    parent_repository_id: int | None = None,
+    upstream_full_name: str | None = None,
+    auto_sync_enabled: bool | None = None,
+    sync_interval_minutes: int | None = None,
+    source_dir: str | None = None,
 ) -> GithubRepository:
+    """Register a repository once; lineage/schedule apply on creation only.
+
+    An existing row is returned untouched so repeated ``POST /admin/sync``
+    calls stay idempotent and never silently rewrite a configured schedule;
+    ``PATCH /admin/repos/{id}`` is the explicit way to change those fields.
+
+    ``source_dir`` is persisted in ``config_json`` so a later *scheduled* sync
+    can reuse the same local corpus path without the original request payload.
+    """
     row = db.scalar(select(GithubRepository).where(GithubRepository.full_name == name))
     if row is None:
-        row = GithubRepository(name=name, full_name=name, url=url, branch=branch, role=role)
+        row = GithubRepository(
+            name=name,
+            full_name=name,
+            url=url,
+            branch=branch,
+            role=role,
+            parent_repository_id=parent_repository_id,
+            upstream_full_name=upstream_full_name,
+        )
+        if auto_sync_enabled is not None:
+            row.auto_sync_enabled = bool(auto_sync_enabled)
+        if sync_interval_minutes is not None:
+            row.sync_interval_minutes = int(sync_interval_minutes)
+        if source_dir:
+            row.config_json = {"source_dir": str(source_dir)}
         db.add(row)
         db.flush()
     return row
+
+
+def update_repository(db: Session, repo: GithubRepository, **changes: Any) -> GithubRepository:
+    """Apply a partial settings update to one repository row.
+
+    Args:
+        db: Active session; the caller owns commit/rollback.
+        repo: Repository to update.
+        **changes: Any of ``branch``/``role``/``enabled``/``upstream_full_name``/
+            ``parent_repository_id``/``auto_sync_enabled``/``sync_interval_minutes``.
+
+    Returns:
+        The updated repository row.
+
+    Raises:
+        BadRequestError: on a self-referencing parent, a missing parent row or
+            a non-positive interval.
+    """
+    from app.errors import BadRequestError
+
+    parent_id = changes.get("parent_repository_id")
+    if parent_id is not None:
+        parent_id = int(parent_id)
+        if parent_id == int(repo.id):
+            raise BadRequestError("a repository cannot be its own parent")
+        parent = db.get(GithubRepository, parent_id)
+        if parent is None:
+            raise BadRequestError(f"parent repository {parent_id} not found")
+    interval = changes.get("sync_interval_minutes")
+    if interval is not None and int(interval) <= 0:
+        raise BadRequestError("sync_interval_minutes must be positive")
+    for key, value in changes.items():
+        if value is not None and hasattr(repo, key):
+            setattr(repo, key, value)
+    db.flush()
+    return repo
 
 
 def list_repositories(db: Session) -> list[GithubRepository]:

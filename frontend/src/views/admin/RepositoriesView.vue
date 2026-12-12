@@ -9,8 +9,10 @@ import {
   NForm,
   NFormItem,
   NInput,
+  NInputNumber,
   NModal,
   NSelect,
+  NSwitch,
   NTag,
   useMessage,
   type DataTableColumns,
@@ -19,7 +21,14 @@ import {
 } from 'naive-ui'
 import * as adminApi from '@/api/admin'
 import { ApiError } from '@/api'
-import type { RepoInfo, SourceInfo, SyncHistory, SyncReport } from '@/types/api'
+import type {
+  RepoInfo,
+  SourceInfo,
+  SyncHistory,
+  SyncReport,
+  SyncRunDueResponse,
+  SyncScheduleEntry,
+} from '@/types/api'
 import PageHeader from '@/components/common/PageHeader.vue'
 import DataCard from '@/components/common/DataCard.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -34,6 +43,10 @@ interface RegisterForm {
   url: string
   branch: string
   role: string
+  parent_repository_id: number | null
+  upstream_full_name: string
+  auto_sync_enabled: boolean
+  sync_interval_minutes: number
 }
 
 interface CachedSyncReport {
@@ -56,11 +69,39 @@ const history = ref<SyncHistory[]>([])
 const historyLoading = ref(false)
 const historyError = ref('')
 
+/** 按仓库的定时同步状态（GET /admin/sync/schedule）。 */
+const schedule = ref<SyncScheduleEntry[]>([])
+const scheduleLoading = ref(false)
+const scheduleError = ref('')
+const runningDue = ref(false)
+const dueResult = ref<SyncRunDueResponse | null>(null)
+
+const showEdit = ref(false)
+const editTarget = ref<RepoInfo | null>(null)
+const editSaving = ref(false)
+const editError = ref('')
+const editForm = reactive({
+  branch: '',
+  parent_repository_id: null as number | null,
+  upstream_full_name: '',
+  auto_sync_enabled: false,
+  sync_interval_minutes: 1440,
+})
+
 const showRegister = ref(false)
 const submitting = ref(false)
 const formError = ref('')
 const formRef = ref<FormInst | null>(null)
-const form = reactive<RegisterForm>({ name: '', url: '', branch: 'main', role: 'official' })
+const form = reactive<RegisterForm>({
+  name: '',
+  url: '',
+  branch: 'main',
+  role: 'official',
+  parent_repository_id: null,
+  upstream_full_name: '',
+  auto_sync_enabled: false,
+  sync_interval_minutes: 1440,
+})
 
 const showSyncChoice = ref(false)
 const syncTarget = ref<RepoInfo | SourceInfo | null>(null)
@@ -75,15 +116,49 @@ const roleOptions = [
 ]
 
 /**
- * 定时同步的真实来源是部署层 scheduler（环境变量 XINGCE_SYNC_ENABLED /
- * XINGCE_SYNC_INTERVAL_SECONDS），前端没有可写的开关：旧实现把"定时同步开关"
- * 写进 localStorage，纯属假状态，已删除。后端目前也没有 /admin/scheduler 端点，
- * 因此这里只做静态说明，不再伪造可交互的开关。
+ * 定时同步以仓库为单位配置（PATCH /admin/repos/{id} 的 auto_sync_enabled /
+ * sync_interval_minutes）。真正的触发来自部署层 `deploy/scheduler.py`（或
+ * 进程内 `XINGCE_AUTO_SYNC_ENABLED=1` 时的后台循环），二者都调用
+ * `POST /admin/sync/run-due`；页面上的「立即执行到期同步」走同一个端点，
+ * 所以不会出现"前端开关和后端实际状态不一致"的假状态。
  */
-const schedulerInfo = {
-  enabledEnv: 'XINGCE_SYNC_ENABLED',
-  intervalEnv: 'XINGCE_SYNC_INTERVAL_SECONDS',
-}
+const dueCount = computed(() => schedule.value.filter((entry) => entry.is_due).length)
+
+const scheduleColumns = computed<DataTableColumns<SyncScheduleEntry>>(() => [
+  { title: '仓库', key: 'full_name', minWidth: 170, ellipsis: { tooltip: true } },
+  { title: '分支', key: 'branch', width: 100, render: (row) => row.branch || '—' },
+  {
+    title: '开关',
+    key: 'auto_sync_enabled',
+    width: 90,
+    render: (row) =>
+      h(
+        NTag,
+        { size: 'small', type: row.auto_sync_enabled ? 'success' : 'default', bordered: false },
+        { default: () => (row.auto_sync_enabled ? '已开启' : '已关闭') },
+      ),
+  },
+  { title: '间隔（分钟）', key: 'sync_interval_minutes', width: 110 },
+  { title: '上次自动同步', key: 'last_auto_sync_at', width: 150, render: (row) => formatDate(row.last_auto_sync_at) || '—' },
+  { title: '下次到期', key: 'next_due_at', width: 150, render: (row) => formatDate(row.next_due_at) || '—' },
+  {
+    title: '状态',
+    key: 'is_due',
+    width: 90,
+    render: (row) =>
+      h(
+        NTag,
+        { size: 'small', type: row.is_due ? 'warning' : 'default', bordered: false },
+        { default: () => (row.is_due ? '已到期' : '未到期') },
+      ),
+  },
+])
+
+const parentOptions = computed(() =>
+  repos.value
+    .filter((row) => row.id !== editTarget.value?.id)
+    .map((row) => ({ label: `${row.name}（#${row.id}）`, value: row.id })),
+)
 
 const rules: FormRules = {
   url: [
@@ -124,7 +199,32 @@ const columns = computed<DataTableColumns<RepoInfo>>(() => [
       ),
   },
   { title: '分支', key: 'branch', width: 90 },
+  {
+    title: '上游 / Fork',
+    key: 'lineage',
+    width: 170,
+    ellipsis: { tooltip: true },
+    render: (row) =>
+      row.upstream_full_name
+        ? row.upstream_full_name
+        : row.parent_repository_id
+          ? `#${row.parent_repository_id}`
+          : '—',
+  },
   { title: '角色', key: 'role', width: 90, render: (row) => roleTag(row.role) },
+  {
+    title: '定时同步',
+    key: 'auto_sync',
+    width: 140,
+    render: (row) =>
+      row.auto_sync_enabled
+        ? h(
+            NTag,
+            { size: 'small', type: 'success', bordered: false },
+            { default: () => `每 ${row.sync_interval_minutes ?? 1440} 分钟` },
+          )
+        : h(NTag, { size: 'small', type: 'default', bordered: false }, { default: () => '关闭' }),
+  },
   {
     title: '最后同步 commit',
     key: 'last_sync_commit',
@@ -143,13 +243,20 @@ const columns = computed<DataTableColumns<RepoInfo>>(() => [
   {
     title: '操作',
     key: 'actions',
-    width: 110,
+    width: 160,
     render: (row) =>
-      h(
-        NButton,
-        { size: 'small', secondary: true, type: 'primary', onClick: () => openSync(row, 'repo') },
-        { default: () => '立即同步' },
-      ),
+      h('div', { class: 'flex flex-wrap gap-1' }, [
+        h(
+          NButton,
+          { size: 'small', secondary: true, type: 'primary', onClick: () => openSync(row, 'repo') },
+          { default: () => '立即同步' },
+        ),
+        h(
+          NButton,
+          { size: 'small', secondary: true, onClick: () => openEdit(row) },
+          { default: () => '设置' },
+        ),
+      ]),
   },
 ])
 
@@ -290,6 +397,74 @@ async function loadHistory() {
   }
 }
 
+async function loadSchedule() {
+  scheduleLoading.value = true
+  scheduleError.value = ''
+  try {
+    schedule.value = await adminApi.syncSchedule()
+  } catch (e) {
+    schedule.value = []
+    scheduleError.value = e instanceof ApiError ? e.message : '加载定时同步状态失败'
+  } finally {
+    scheduleLoading.value = false
+  }
+}
+
+async function runDue() {
+  runningDue.value = true
+  try {
+    dueResult.value = await adminApi.runDueSync()
+    const result = dueResult.value
+    if (result.failed > 0) {
+      message.warning(`执行完成：成功 ${result.synced}，失败 ${result.failed}`)
+    } else if (result.checked === 0) {
+      message.info('当前没有到期的仓库')
+    } else {
+      message.success(`执行完成：成功同步 ${result.synced} 个仓库`)
+    }
+    await Promise.all([loadRepos(), loadSchedule(), loadHistory()])
+  } catch (e) {
+    message.error(e instanceof ApiError ? e.message : '执行定时同步失败')
+  } finally {
+    runningDue.value = false
+  }
+}
+
+function openEdit(row: RepoInfo) {
+  editTarget.value = row
+  editForm.branch = row.branch ?? 'main'
+  editForm.parent_repository_id = row.parent_repository_id ?? null
+  editForm.upstream_full_name = row.upstream_full_name ?? ''
+  editForm.auto_sync_enabled = row.auto_sync_enabled ?? false
+  editForm.sync_interval_minutes = row.sync_interval_minutes ?? 1440
+  editError.value = ''
+  showEdit.value = true
+}
+
+async function submitEdit() {
+  const target = editTarget.value
+  if (!target) return
+  editSaving.value = true
+  editError.value = ''
+  try {
+    await adminApi.updateRepo(target.id, {
+      branch: editForm.branch.trim() || 'main',
+      parent_repository_id: editForm.parent_repository_id,
+      upstream_full_name: editForm.upstream_full_name.trim() || null,
+      auto_sync_enabled: editForm.auto_sync_enabled,
+      sync_interval_minutes: Math.max(1, Math.round(editForm.sync_interval_minutes || 1440)),
+    })
+    message.success('仓库设置已更新')
+    showEdit.value = false
+    await Promise.all([loadRepos(), loadSchedule()])
+  } catch (e) {
+    editError.value = e instanceof ApiError ? e.message : '更新仓库设置失败'
+  } finally {
+    editSaving.value = false
+  }
+}
+
+
 function openRegister() {
   formError.value = ''
   showRegister.value = true
@@ -300,6 +475,10 @@ function resetForm() {
   form.url = ''
   form.branch = 'main'
   form.role = 'official'
+  form.parent_repository_id = null
+  form.upstream_full_name = ''
+  form.auto_sync_enabled = false
+  form.sync_interval_minutes = 1440
   formError.value = ''
 }
 
@@ -318,11 +497,15 @@ async function submitRepo() {
       url: form.url.trim(),
       branch: form.branch.trim() || 'main',
       role: form.role,
+      parent_repository_id: form.parent_repository_id,
+      upstream_full_name: form.upstream_full_name.trim() || null,
+      auto_sync_enabled: form.auto_sync_enabled,
+      sync_interval_minutes: Math.max(1, Math.round(form.sync_interval_minutes || 1440)),
     })
     message.success('仓库注册成功')
     showRegister.value = false
     resetForm()
-    await loadRepos()
+    await Promise.all([loadRepos(), loadSchedule()])
   } catch (e) {
     formError.value = e instanceof ApiError ? e.message : '注册仓库失败'
   } finally {
@@ -386,6 +569,7 @@ onMounted(() => {
   void loadRepos()
   void loadSources()
   void loadHistory()
+  void loadSchedule()
 })
 </script>
 
@@ -407,18 +591,51 @@ onMounted(() => {
 
     <DataCard class="mb-4">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
-        <h2 class="text-sm font-semibold text-ink">定时同步（部署层调度）</h2>
-        <n-tag size="small" type="default" :bordered="false">只读</n-tag>
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="text-sm font-semibold text-ink">定时同步（按仓库）</h2>
+          <n-tag size="small" :type="dueCount > 0 ? 'warning' : 'default'" :bordered="false">
+            {{ dueCount > 0 ? `${dueCount} 个仓库已到期` : '暂无到期' }}
+          </n-tag>
+        </div>
+        <div class="flex items-center gap-2">
+          <n-button size="tiny" secondary :loading="scheduleLoading" @click="loadSchedule">刷新</n-button>
+          <n-button
+            size="tiny"
+            type="primary"
+            :loading="runningDue"
+            :disabled="dueCount === 0"
+            @click="runDue"
+          >
+            立即执行到期同步
+          </n-button>
+        </div>
       </div>
-      <div class="space-y-2 p-4 text-xs text-muted">
-        <p>
-          定时同步由部署层 scheduler 控制（环境变量
-          <code class="rounded bg-slate-100 px-1 text-ink">{{ schedulerInfo.enabledEnv }}</code> 与
-          <code class="rounded bg-slate-100 px-1 text-ink">{{ schedulerInfo.intervalEnv }}</code>），
-          本页面无法开启或调整；后端目前也没有 <code>/admin/scheduler</code> 类端点，因此这里只做说明，
-          <strong>不再保存任何 localStorage 假状态</strong>。
+      <div class="space-y-3 p-4">
+        <p class="text-xs text-muted">
+          每个仓库可单独开启定时同步并设置间隔（仓库列表「设置」）。自动触发由部署层
+          <code class="rounded bg-slate-100 px-1 text-ink">deploy/scheduler.py</code>（或进程内
+          <code class="rounded bg-slate-100 px-1 text-ink">XINGCE_AUTO_SYNC_ENABLED=1</code>）调用
+          <code class="rounded bg-slate-100 px-1 text-ink">POST /admin/sync/run-due</code> 完成，
+          下面的按钮走同一端点，因此状态与后端一致。
         </p>
-        <p>需要立即同步请使用仓库列表的「立即同步」（预检 / 正式同步），结果会写入同步历史。</p>
+        <n-alert v-if="dueResult" type="success" :bordered="false">
+          本次检查 {{ dueResult.checked }} 个到期仓库：成功 {{ dueResult.synced }}，失败 {{ dueResult.failed }}。
+          <span v-if="dueResult.results.some((item) => item.error)" class="text-error">
+            失败原因：{{ dueResult.results.filter((item) => item.error).map((item) => `#${item.repository_id} ${item.error}`).join('；') }}
+          </span>
+        </n-alert>
+        <loading-state v-if="scheduleLoading && schedule.length === 0" message="正在加载定时同步状态…" />
+        <error-state v-else-if="scheduleError" :message="scheduleError" @retry="loadSchedule" />
+        <empty-state v-else-if="schedule.length === 0" message="尚未注册仓库，注册后可在仓库列表开启定时同步" />
+        <n-data-table
+          v-else
+          :columns="scheduleColumns"
+          :data="schedule"
+          :loading="scheduleLoading"
+          :row-key="(row: SyncScheduleEntry) => row.repository_id"
+          :bordered="false"
+          size="small"
+        />
       </div>
     </DataCard>
 
@@ -541,6 +758,46 @@ onMounted(() => {
       </div>
     </DataCard>
 
+    <n-modal v-model:show="showEdit" preset="card" title="仓库设置（分支 / 血缘 / 定时同步）" class="w-[min(560px,92vw)]">
+      <n-form label-placement="top">
+        <n-form-item label="仓库">
+          <span class="text-sm text-ink">{{ editTarget?.name }}（#{{ editTarget?.id }}）</span>
+        </n-form-item>
+        <n-form-item label="分支">
+          <n-input v-model:value="editForm.branch" placeholder="main" clearable />
+        </n-form-item>
+        <n-form-item label="父仓库（Fork 来源）">
+          <n-select
+            v-model:value="editForm.parent_repository_id"
+            :options="parentOptions"
+            placeholder="不设置则视为独立仓库"
+            clearable
+            filterable
+          />
+        </n-form-item>
+        <n-form-item label="上游名称（owner/repo）">
+          <n-input v-model:value="editForm.upstream_full_name" placeholder="例如：owner/xingce-bank" clearable />
+        </n-form-item>
+        <n-form-item label="开启定时同步">
+          <n-switch v-model:value="editForm.auto_sync_enabled" />
+        </n-form-item>
+        <n-form-item label="同步间隔（分钟）">
+          <n-input-number
+            v-model:value="editForm.sync_interval_minutes"
+            :min="1"
+            :step="30"
+            class="w-full"
+            :disabled="!editForm.auto_sync_enabled"
+          />
+        </n-form-item>
+        <n-alert v-if="editError" type="error" :bordered="false" class="mb-3">{{ editError }}</n-alert>
+        <div class="flex justify-end gap-2">
+          <n-button secondary :disabled="editSaving" @click="showEdit = false">取消</n-button>
+          <n-button type="primary" :loading="editSaving" @click="submitEdit">保存</n-button>
+        </div>
+      </n-form>
+    </n-modal>
+
     <n-modal v-model:show="showRegister" preset="card" title="注册上游仓库" class="w-[min(560px,92vw)]">
       <n-form ref="formRef" :model="form" :rules="rules" label-placement="top">
         <n-form-item label="仓库名称" path="name">
@@ -554,6 +811,24 @@ onMounted(() => {
         </n-form-item>
         <n-form-item label="角色" path="role">
           <n-select v-model:value="form.role" :options="roleOptions" />
+        </n-form-item>
+        <n-form-item label="父仓库（Fork 来源）">
+          <n-select
+            v-model:value="form.parent_repository_id"
+            :options="parentOptions"
+            placeholder="独立仓库可不填"
+            clearable
+            filterable
+          />
+        </n-form-item>
+        <n-form-item label="上游名称（owner/repo）">
+          <n-input v-model:value="form.upstream_full_name" placeholder="例如：owner/xingce-bank" clearable />
+        </n-form-item>
+        <n-form-item label="注册后开启定时同步">
+          <n-switch v-model:value="form.auto_sync_enabled" />
+        </n-form-item>
+        <n-form-item v-if="form.auto_sync_enabled" label="同步间隔（分钟）">
+          <n-input-number v-model:value="form.sync_interval_minutes" :min="1" :step="30" class="w-full" />
         </n-form-item>
         <n-alert v-if="formError" type="error" :bordered="false" class="mb-3">{{ formError }}</n-alert>
         <div class="flex justify-end gap-2">

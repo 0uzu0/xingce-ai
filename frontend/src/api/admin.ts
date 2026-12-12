@@ -12,11 +12,14 @@ import type {
   PublishResult,
   PublishValidation,
   RepoInfo,
+  KnowledgeImpactReport,
   SourceInfo,
   SyncApplyResult,
   SyncDiffReport,
   SyncHistory,
   SyncReport,
+  SyncRunDueResponse,
+  SyncScheduleEntry,
   UpdateReport,
 } from '@/types/api'
 
@@ -101,6 +104,11 @@ export interface RegisterRepoPayload {
   url: string
   branch?: string
   role?: string
+  parent_repository_id?: number | null
+  upstream_full_name?: string | null
+  auto_sync_enabled?: boolean
+  sync_interval_minutes?: number
+  source_dir?: string
 }
 
 /** POST /admin/repos → 注册仓库 */
@@ -111,6 +119,41 @@ export function registerRepo(payload: RegisterRepoPayload): Promise<RepoInfo> {
 /** POST /admin/repos/{id}/sync → 同步仓库（dry_run 走 query 参数） */
 export function syncRepo(repoId: number, dryRun = false): Promise<SyncReport> {
   return api.post<SyncReport>(`/admin/repos/${repoId}/sync?dry_run=${dryRun}`)
+}
+
+export interface UpdateRepoPayload {
+  branch?: string
+  role?: string
+  enabled?: boolean
+  parent_repository_id?: number | null
+  upstream_full_name?: string | null
+  auto_sync_enabled?: boolean
+  sync_interval_minutes?: number
+}
+
+/** PATCH /admin/repos/{id} → 修改分支/血缘/定时同步设置（Task-05） */
+export function updateRepo(repoId: number, payload: UpdateRepoPayload): Promise<RepoInfo> {
+  return api.patch<RepoInfo>(`/admin/repos/${repoId}`, payload)
+}
+
+/** GET /admin/sync/schedule → 各仓库定时同步状态（是否到期、下次到期时间） */
+export function syncSchedule(): Promise<SyncScheduleEntry[]> {
+  return api.get<SyncScheduleEntry[]>('/admin/sync/schedule')
+}
+
+/** POST /admin/sync/run-due → 立即执行所有到期仓库的同步 */
+export function runDueSync(): Promise<SyncRunDueResponse> {
+  return api.post<SyncRunDueResponse>('/admin/sync/run-due')
+}
+
+/**
+ * GET /admin/knowledge/impact?qids=... → 知识变更影响分析（含 Markdown 报告）。
+ * 无 qid 时后端返回 400，调用方需先选择题目。
+ */
+export function knowledgeImpact(qids: string[]): Promise<KnowledgeImpactReport> {
+  return api.get<KnowledgeImpactReport>('/admin/knowledge/impact', {
+    qids: qids.filter((qid) => qid.trim() !== '').join(','),
+  })
 }
 
 /* ───────────────────────────── distill ───────────────────────────── */
@@ -211,6 +254,23 @@ export function resumeTask(taskId: number | string): Promise<DistillTask> {
 /** POST /admin/distill/tasks/{task_id}/cancel → 取消任务. */
 export function cancelTask(taskId: number | string): Promise<DistillTask> {
   return api.post<DistillTask>(`/admin/distill/tasks/${taskId}/cancel`)
+}
+
+/**
+ * POST /admin/distill/tasks/{task_id}/approve → 人工通过待审核任务.
+ * 通过后任务转为 success 并立即聚合知识卡（新版本待发布审核）。
+ */
+export function approveTask(taskId: number | string, note?: string): Promise<DistillTask> {
+  return api.post<DistillTask>(`/admin/distill/tasks/${taskId}/approve`, {
+    note: note && note.trim() ? note.trim() : null,
+  })
+}
+
+/** POST /admin/distill/tasks/{task_id}/reject → 人工驳回待审核任务（不聚合知识卡）. */
+export function rejectTask(taskId: number | string, note?: string): Promise<DistillTask> {
+  return api.post<DistillTask>(`/admin/distill/tasks/${taskId}/reject`, {
+    note: note && note.trim() ? note.trim() : null,
+  })
 }
 
 export interface ReprocessPayload {

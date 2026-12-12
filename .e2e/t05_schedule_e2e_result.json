@@ -1,0 +1,268 @@
+{
+  "checks": [
+    {
+      "name": "real questions selected",
+      "ok": true,
+      "detail": [
+        "11348561",
+        "11348560",
+        "17674467",
+        "17674468",
+        "17674482",
+        "17674489",
+        "17674472",
+        "17674476"
+      ]
+    },
+    {
+      "name": "git corpus base commit built",
+      "ok": true,
+      "detail": "f4fbe87b"
+    },
+    {
+      "name": "database copy ready",
+      "ok": true,
+      "detail": 3371
+    },
+    {
+      "name": "backend reachable",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "user history seeded",
+      "ok": true,
+      "detail": "before={'answers': 0, 'wrong': 0, 'favorites': 0} after={'answers': 2, 'wrong': 2, 'favorites': 2}"
+    },
+    {
+      "name": "initial sync sees the corpus",
+      "ok": true,
+      "detail": {
+        "commit": "f4fbe87b91bba289c119db1cb13d08d26bee91a4",
+        "head_commit": "f4fbe87b91bba289c119db1cb13d08d26bee91a4",
+        "added": null,
+        "modified": null
+      }
+    },
+    {
+      "name": "initial sync records base commit",
+      "ok": true,
+      "detail": "f4fbe87b91bba289c119db1cb13d08d26bee91a4"
+    },
+    {
+      "name": "change commit built",
+      "ok": true,
+      "detail": "6fccea2a"
+    },
+    {
+      "name": "schedule policy saved",
+      "ok": true,
+      "detail": {
+        "id": 2,
+        "name": "t05sched/local",
+        "full_name": "t05sched/local",
+        "url": "file:///D:/deepseek-chat/.e2e-t05sched/corpus",
+        "branch": "main",
+        "role": "staging",
+        "last_sync_commit": "f4fbe87b91bba289c119db1cb13d08d26bee91a4",
+        "enabled": true,
+        "config_json": null,
+        "parent_repository_id": null,
+        "upstream_full_name": null,
+        "auto_sync_enabled": true,
+        "sync_interval_minutes": 5,
+        "last_auto_sync_at": null,
+        "deleted_at": null,
+        "archived_at": null,
+        "is_archived": false,
+        "created_at": "2026-12-12T10:37:30",
+        "updated_at": "2026-12-12T10:37:30"
+      }
+    },
+    {
+      "name": "repository is due",
+      "ok": true,
+      "detail": {
+        "repository_id": 2,
+        "name": "t05sched/local",
+        "full_name": "t05sched/local",
+        "branch": "main",
+        "role": "staging",
+        "auto_sync_enabled": true,
+        "sync_interval_minutes": 5,
+        "last_auto_sync_at": "2026-12-12T10:27:30",
+        "next_due_at": "2026-12-12T10:32:30",
+        "is_due": true,
+        "last_sync_commit": "f4fbe87b91bba289c119db1cb13d08d26bee91a4"
+      }
+    },
+    {
+      "name": "one repository checked and synced",
+      "ok": true,
+      "detail": {
+        "checked": 1,
+        "synced": 1,
+        "failed": 0,
+        "results": [
+          {
+            "repository_id": 2,
+            "repository": "t05sched/local",
+            "status": "success",
+            "base_commit": "f4fbe87b91bba289c119db1cb13d08d26bee91a4",
+            "head_commit": "6fccea2af815cb3dc7fd989235d215e2417a1839",
+            "changes": 3,
+            "enqueued": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "scheduled run reports qid changes",
+      "ok": true,
+      "detail": {
+        "repository_id": 2,
+        "repository": "t05sched/local",
+        "status": "success",
+        "base_commit": "f4fbe87b91bba289c119db1cb13d08d26bee91a4",
+        "head_commit": "6fccea2af815cb3dc7fd989235d215e2417a1839",
+        "changes": 3,
+        "enqueued": 2
+      }
+    },
+    {
+      "name": "scheduled run enqueued distillation",
+      "ok": true,
+      "detail": {
+        "repository_id": 2,
+        "repository": "t05sched/local",
+        "status": "success",
+        "base_commit": "f4fbe87b91bba289c119db1cb13d08d26bee91a4",
+        "head_commit": "6fccea2af815cb3dc7fd989235d215e2417a1839",
+        "changes": 3,
+        "enqueued": 2
+      }
+    },
+    {
+      "name": "last attempt timestamp advanced",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "new question imported",
+      "ok": true,
+      "detail": 1
+    },
+    {
+      "name": "changed question gains a new version",
+      "ok": true,
+      "detail": 3
+    },
+    {
+      "name": "deleted question archived not destroyed",
+      "ok": true,
+      "detail": "is_archived=1"
+    },
+    {
+      "name": "only substantive changes enqueued",
+      "ok": true,
+      "detail": 2
+    },
+    {
+      "name": "format-only question not enqueued",
+      "ok": true,
+      "detail": "0 tasks"
+    },
+    {
+      "name": "user history untouched by scheduled sync",
+      "ok": true,
+      "detail": "answers=2 favorites=2"
+    },
+    {
+      "name": "second tick backs off (nothing due)",
+      "ok": true,
+      "detail": {
+        "checked": 0,
+        "synced": 0,
+        "failed": 0,
+        "results": []
+      }
+    },
+    {
+      "name": "added question distilled to success",
+      "ok": true,
+      "detail": {
+        "11348561": "review_required",
+        "9900001": "success"
+      }
+    },
+    {
+      "name": "answer-changed question parked for review",
+      "ok": true,
+      "detail": "review_required"
+    },
+    {
+      "name": "review task approved",
+      "ok": true,
+      "detail": "success"
+    },
+    {
+      "name": "approved task aggregated a card version",
+      "ok": true,
+      "detail": 2
+    },
+    {
+      "name": "knowledge cards exist",
+      "ok": true,
+      "detail": 2
+    },
+    {
+      "name": "knowledge relations exist",
+      "ok": true,
+      "detail": 4
+    },
+    {
+      "name": "impact lists affected questions",
+      "ok": true,
+      "detail": {
+        "affected_question_count": 2,
+        "rebuild_required": true
+      }
+    },
+    {
+      "name": "impact links knowledge cards",
+      "ok": true,
+      "detail": 2
+    },
+    {
+      "name": "impact markdown written",
+      "ok": true,
+      "detail": "# 知识变更影响分析报告\n\n- 受影响题目数：2\n- 受影响考点数：1\n- 受影响知识卡数：2\n- 受影响知识关联数：4\n- 需要重建检索索引：是\n\n| 题目 | 考点 | 知识卡 | 关联 |\n| --- | --- | --- | --"
+    },
+    {
+      "name": "sqlite integrity ok",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no foreign-key violations",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "no duplicate active qid",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "all user history preserved",
+      "ok": true,
+      "detail": "answers=2 wrong=2 favorites=2"
+    },
+    {
+      "name": "archived row still resolvable",
+      "ok": true,
+      "detail": "kept"
+    }
+  ],
+  "ok": true
+}

@@ -95,7 +95,13 @@
 | GET | `/admin/stats` | `{users, questions, papers, exams, sessions, answers, logs, distill_pending, repositories, occurrences}` |
 | POST | `/admin/search/rebuild` | 重建 FTS5 索引，返回重建行数 |
 | GET | `/admin/repos` | 仓库列表 |
-| POST | `/admin/repos` | `{name?, full_name, url, branch?, role?}` 登记仓库（主仓库 `role=primary`，上游 `role=upstream`） |
+| POST | `/admin/repos` | `{name?, full_name, url, branch?, role?, parent_repository_id?, upstream_full_name?, auto_sync_enabled?, sync_interval_minutes?, source_dir?}` 登记仓库（主仓库 `role=primary`，上游 `role=upstream`，Fork 用 `parent_repository_id` 指向父仓库） |
+| PATCH | `/admin/repos/{repo_id}` | `{branch?, role?, enabled?, parent_repository_id?, upstream_full_name?, auto_sync_enabled?, sync_interval_minutes?}` 修改分支/血缘/定时同步；父仓库必须存在且不能是自身（400），`sync_interval_minutes` 必须 ≥1（400） |
+| GET | `/admin/sync/schedule` | 各仓库定时同步状态：`[{repository_id, full_name, branch, role, auto_sync_enabled, sync_interval_minutes, last_auto_sync_at, next_due_at, is_due}]` |
+| POST | `/admin/sync/run-due` | 立即执行所有到期仓库（`auto_sync_enabled=true` 且 `now - last_auto_sync_at ≥ 间隔`）；返回 `{checked, synced, failed, results:[{repository_id, status, report?, error?}]}`，单仓库失败不影响其它仓库 |
+| POST | `/admin/distill/tasks/{task_id}/approve` | `{note?}` 人工通过 `review_required` 任务 → `success` + 立即聚合知识卡（新版本待发布审核）；非待审核状态返回 400 |
+| POST | `/admin/distill/tasks/{task_id}/reject` | `{note?}` 人工驳回 → `failed`（`error_message` 含 `review rejected`），不聚合知识卡 |
+| GET | `/admin/knowledge/impact?qids=a,b` | 知识变更影响分析：`{changed_question_ids, question_ids, qids, affected_question_count, items[], point_ids, card_ids, relation_ids, rebuild_required, markdown}`；无 qid 返回 400 |
 | POST | `/admin/repos/{repo_id}/sync` | query `dry_run?`（默认 `false`）；先用 git 把 `repo.url` 克隆/快进到 `XINGCE_GITHUB_STAGING_PATH/<owner__repo>` 再导入，`changes[]` 会带上 `fetch`（含 `commit`、`branch`）与 `staging_import` 记录，并更新 `last_sync_commit` / `last_sync_at`；返回 `{commit, changes[], added, modified, unchanged, protected, applied}`；主仓库数据受保护，上游覆盖会被拒绝 |
 | GET | `/admin/syncs` | 同步历史 |
 | GET | `/admin/distill?status=pending` | 蒸馏任务列表 |

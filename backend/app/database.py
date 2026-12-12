@@ -6,8 +6,9 @@ import logging
 import sqlite3
 from collections.abc import Iterator
 
-from sqlalchemy import Engine, create_engine, event
+from sqlalchemy import Boolean, Engine, create_engine, event, inspect
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.schema import Column
 
 from app.config import DATABASE_URL, DB_PATH
 from app.models import Base
@@ -83,6 +84,7 @@ def init_db() -> None:
         DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     Base.metadata.create_all(bind=engine)
     reconcile_legacy_columns(engine)
+    ensure_additive_columns(engine)
 
 
 _SYNC_CHANGES_REBUILD = """
@@ -171,6 +173,81 @@ def reconcile_legacy_columns(engine: Engine) -> bool:
         )
     return repaired
 
+
+
+def _column_ddl(column: Column, dialect) -> str:
+    """Render one additive ``ADD COLUMN`` clause for the given dialect.
+
+    Only nullable columns and columns with a server default are ever rendered;
+    SQLite cannot add a NOT NULL column without a default to a populated table.
+    """
+    parts = [f'"{column.name}"', column.type.compile(dialect=dialect)]
+    default = column.server_default
+    arg = getattr(default, "arg", None) if default is not None else None
+    if arg is not None:
+        if isinstance(arg, str):
+            rendered = f"'{arg}'"
+        elif isinstance(column.type, Boolean) and getattr(arg, "value", None) is not None:
+            # ``sa.false()`` / ``sa.true()`` compile to ``false()`` / ``true()``
+            # under literal_binds, which SQLite rejects; booleans are integers.
+            rendered = "1" if arg.value else "0"
+        else:
+            try:
+                rendered = str(
+                    arg.compile(dialect=dialect, compile_kwargs={"literal_binds": True})
+                )
+            except TypeError:
+                rendered = str(arg.compile(dialect=dialect))
+            if rendered.rstrip("()") in {"false", "true"}:
+                rendered = "0" if rendered.startswith("false") else "1"
+        parts.append(f"DEFAULT {rendered}")
+    return " ".join(parts)
+
+
+def ensure_additive_columns(engine: Engine) -> list[str]:
+    """Add model columns that a pre-existing SQLite database is missing.
+
+    ``Base.metadata.create_all`` never alters existing tables, so a database
+    created before a model grew a column keeps failing on every write that
+    touches it. Alembic remains the canonical migration path for deployments;
+    this guard keeps locally created SQLite databases (and the bundled dev
+    database) usable without a stamp/upgrade dance. It is strictly additive:
+    only missing nullable/defaulted columns are added, nothing is dropped,
+    renamed or rewritten.
+
+    Args:
+        engine: Engine whose database should be reconciled.
+
+    Returns:
+        ``["table.column", ...]`` for every column that was added.
+    """
+    if not DATABASE_URL.startswith("sqlite"):
+        return []
+    added: list[str] = []
+    inspector = inspect(engine)
+    existing_tables = set(inspector.get_table_names())
+    with engine.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            if table.name not in existing_tables:
+                continue
+            current = {
+                row[1]
+                for row in conn.exec_driver_sql(f'PRAGMA table_info("{table.name}")')
+            }
+            for column in table.columns:
+                if column.name in current:
+                    continue
+                if not column.nullable and column.server_default is None:
+                    continue
+                conn.exec_driver_sql(
+                    f'ALTER TABLE "{table.name}" ADD COLUMN {_column_ddl(column, engine.dialect)}'
+                )
+                added.append(f"{table.name}.{column.name}")
+    if added:
+        logging.getLogger("xingce.schema").info(
+            "added missing columns", extra={"columns": added}
+        )
+    return added
 
 
 def get_db() -> Iterator[Session]:

@@ -426,6 +426,12 @@ class RepoOut(ORMModel):
     role: str | None = None
     last_sync_commit: str | None = None
     last_sync_at: datetime | None = None
+    # Data-source lineage + scheduled-sync policy.
+    parent_repository_id: int | None = None
+    upstream_full_name: str | None = None
+    auto_sync_enabled: bool = False
+    sync_interval_minutes: int = 1440
+    last_auto_sync_at: datetime | None = None
 
 
 class SyncHistoryOut(ORMModel):
@@ -453,6 +459,30 @@ class SyncRequest(BaseModel):
     repo_id: int | None = None
     base_commit: str | None = None
     head_commit: str | None = None
+    # Data-source lineage: a fork can be registered pointing at its upstream.
+    parent_repository_id: int | None = None
+    upstream_full_name: str | None = None
+    # Scheduled-sync policy applied when the repository is first registered.
+    auto_sync_enabled: bool | None = None
+    sync_interval_minutes: int | None = None
+
+
+class RepoSettingsUpdate(BaseModel):
+    """Partial update for one repository: branch, lineage and sync schedule."""
+
+    branch: str | None = None
+    role: str | None = None
+    enabled: bool | None = None
+    upstream_full_name: str | None = None
+    parent_repository_id: int | None = None
+    auto_sync_enabled: bool | None = None
+    sync_interval_minutes: int | None = None
+
+
+class DistillReviewRequest(BaseModel):
+    """Admin decision on a ``review_required`` distill task."""
+
+    note: str | None = None
 
 
 class SyncReportOut(BaseModel):

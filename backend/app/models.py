@@ -783,6 +783,24 @@ class GithubRepository(ArchiveMixin, TimestampMixin, Base):
     last_sync_commit: Mapped[str | None] = synonym("last_synced_commit")  # type: ignore[assignment]
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
     config_json: Mapped[JsonValue] = mapped_column(JSON, nullable=True)
+    # Data-source lineage: a fork points at the repository it was forked from;
+    # ``upstream_full_name`` keeps the owner/name even when the upstream row is
+    # not registered locally (e.g. a read-only official upstream).
+    parent_repository_id: Mapped[int | None] = mapped_column(
+        ForeignKey("github_repositories.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    upstream_full_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # Per-repository scheduled sync (定时同步). The interval is in minutes; the
+    # runner never syncs a repository more often than ``MIN_SYNC_INTERVAL_MINUTES``.
+    auto_sync_enabled: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=func.false(), nullable=False, index=True
+    )
+    sync_interval_minutes: Mapped[int] = mapped_column(
+        Integer, default=1440, server_default="1440", nullable=False
+    )
+    last_auto_sync_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     sync_history: Mapped[list[SyncHistory]] = relationship(back_populates="repository")
     source_files: Mapped[list[SourceFile]] = relationship(back_populates="repository")

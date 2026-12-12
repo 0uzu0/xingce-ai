@@ -54,6 +54,11 @@ def _resolve_repository(db: Session, payload: SyncRequest) -> tuple[GithubReposi
         (payload.url or register_name),
         payload.branch,
         payload.role,
+        parent_repository_id=payload.parent_repository_id,
+        upstream_full_name=payload.upstream_full_name,
+        auto_sync_enabled=payload.auto_sync_enabled,
+        sync_interval_minutes=payload.sync_interval_minutes,
+        source_dir=payload.source_dir,
     )
     return repo, True
 

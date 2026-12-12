@@ -897,6 +897,62 @@ export interface RepoInfo {
   last_synced_at?: string | null
   head_commit?: string | null
   priority?: number | null
+  /** Data-source lineage (Task-05): fork → parent repository row. */
+  parent_repository_id?: number | null
+  /** Owner/name of the upstream even when it is not registered locally. */
+  upstream_full_name?: string | null
+  /** Per-repository scheduled sync. */
+  auto_sync_enabled?: boolean | null
+  sync_interval_minutes?: number | null
+  last_auto_sync_at?: string | null
+}
+
+/** One row of GET /admin/sync/schedule. */
+export interface SyncScheduleEntry {
+  repository_id: number
+  full_name: string
+  branch?: string | null
+  role?: string | null
+  auto_sync_enabled: boolean
+  sync_interval_minutes: number
+  last_auto_sync_at?: string | null
+  next_due_at?: string | null
+  is_due: boolean
+}
+
+/** One row of POST /admin/sync/run-due results. */
+export interface SyncRunDueResult {
+  repository_id: number
+  status: 'success' | 'failed'
+  report?: SyncReport | null
+  error?: string | null
+}
+
+export interface SyncRunDueResponse {
+  checked: number
+  synced: number
+  failed: number
+  results: SyncRunDueResult[]
+}
+
+/** GET /admin/knowledge/impact response. */
+export interface KnowledgeImpactReport {
+  changed_question_ids: number[]
+  question_ids: number[]
+  qids: string[]
+  affected_question_count: number
+  items: Array<{
+    question_id: number
+    qid: string
+    point_ids: number[]
+    card_ids: number[]
+    relation_ids: number[]
+  }>
+  point_ids: number[]
+  card_ids: number[]
+  relation_ids: number[]
+  rebuild_required: boolean
+  markdown: string
 }
 
 export interface SyncDiffFile {

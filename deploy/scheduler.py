@@ -5,6 +5,12 @@ Runs ``scripts/sync_corpus.py`` on a timer (repo scripts/ mounted at
 its own (xingce_backup_before_sync_*.db next to the live DB), so this loop
 adds no backup logic of its own — see docs/task06-backup-manual.md §5.
 
+Per-repository scheduled sync (Task-05) is a separate mechanism: the API
+process itself runs a background loop when ``XINGCE_AUTO_SYNC_ENABLED=true``
+(see ``app/services/auto_sync_service.py``), calling
+``POST /api/v1/admin/sync/run-due`` every ``XINGCE_AUTO_SYNC_TICK_SECONDS``.
+This container's timer is for whole-corpus imports and is independent of it.
+
 The scheduler is OFF by default (XINGCE_SYNC_ENABLED=false): enable only
 after mounting a writable corpus checkout at XINGCE_SOURCE_PATH and giving
 the container network access to GitHub.

@@ -88,6 +88,13 @@ const form = reactive<EnqueueForm>({ qid: '', questionId: null, priority: 5, pro
 const showDetail = ref(false)
 const selectedTask = ref<AdminTask | null>(null)
 
+const showReview = ref(false)
+const reviewTarget = ref<AdminTask | null>(null)
+const reviewAction = ref<'approve' | 'reject'>('approve')
+const reviewNote = ref('')
+const reviewSubmitting = ref(false)
+const reviewError = ref('')
+
 const showReprocess = ref(false)
 const reprocessQid = ref('')
 const reprocessVersionId = ref<number | null>(null)
@@ -151,6 +158,41 @@ function canResume(task: AdminTask): boolean {
 
 function canCancel(task: AdminTask): boolean {
   return ['pending', 'running', 'review_required', 'reviewing'].includes(currentStatus(task))
+}
+
+/** 只有 review_required 的任务需要人工裁决；裁决后进入聚合（通过）或失败（驳回）。 */
+function canReview(task: AdminTask): boolean {
+  return ['review_required', 'reviewing'].includes(currentStatus(task))
+}
+
+function openReview(task: AdminTask, action: 'approve' | 'reject') {
+  reviewTarget.value = task
+  reviewAction.value = action
+  reviewNote.value = ''
+  reviewError.value = ''
+  showReview.value = true
+}
+
+async function submitReview() {
+  const target = reviewTarget.value
+  if (!target) return
+  const id = taskId(target)
+  reviewSubmitting.value = true
+  reviewError.value = ''
+  try {
+    const result =
+      reviewAction.value === 'approve'
+        ? await adminApi.approveTask(id, reviewNote.value)
+        : await adminApi.rejectTask(id, reviewNote.value)
+    message.success(`任务 #${id} 已${reviewAction.value === 'approve' ? '通过' : '驳回'}`)
+    showReview.value = false
+    selectedTask.value = result
+    await refresh()
+  } catch (e) {
+    reviewError.value = describeError(e, '审核操作失败')
+  } finally {
+    reviewSubmitting.value = false
+  }
 }
 
 /** 失败原因要区分"接口不存在(404)"与普通业务失败，不能静默。 */
@@ -243,6 +285,22 @@ const columns = computed<DataTableColumns<AdminTask>>(() => [
             NButton,
             { size: 'tiny', quaternary: true, type: 'primary', disabled: isBusy, onClick: () => runAction('resume', id) },
             { default: () => '恢复' },
+          ),
+        )
+      }
+      if (canReview(row)) {
+        buttons.push(
+          h(
+            NButton,
+            { size: 'tiny', quaternary: true, type: 'success', disabled: isBusy, onClick: () => openReview(row, 'approve') },
+            { default: () => '通过' },
+          ),
+        )
+        buttons.push(
+          h(
+            NButton,
+            { size: 'tiny', quaternary: true, type: 'error', disabled: isBusy, onClick: () => openReview(row, 'reject') },
+            { default: () => '驳回' },
           ),
         )
       }
@@ -632,6 +690,46 @@ onMounted(() => {
         <div class="flex justify-end gap-2">
           <n-button secondary :disabled="reprocessing" @click="showReprocess = false">取消</n-button>
           <n-button type="primary" :loading="reprocessing" @click="submitReprocess">提交重处理</n-button>
+        </div>
+      </n-form>
+    </n-modal>
+
+    <n-modal
+      v-model:show="showReview"
+      preset="card"
+      :title="reviewAction === 'approve' ? '人工通过蒸馏结果' : '人工驳回蒸馏结果'"
+      class="w-[min(560px,92vw)]"
+    >
+      <p class="mb-3 text-sm text-muted">
+        任务 <span class="font-medium text-ink">#{{ reviewTarget ? taskId(reviewTarget) : '—' }}</span>
+        （qid {{ reviewTarget?.qid || '—' }}）。
+        <template v-if="reviewAction === 'approve'">
+          通过后任务转为 success，并立即聚合知识卡（新版本进入待发布审核）。
+        </template>
+        <template v-else>驳回后任务转为 failed，<strong>不会</strong>聚合知识卡。</template>
+      </p>
+      <n-alert v-if="reviewTarget?.error_message" type="warning" :bordered="false" class="mb-3">
+        {{ reviewTarget.error_message }}
+      </n-alert>
+      <n-form label-placement="top">
+        <n-form-item label="审核备注（可选）">
+          <n-input
+            v-model:value="reviewNote"
+            type="textarea"
+            :rows="3"
+            placeholder="例如：人工核对官方答案与解析一致"
+          />
+        </n-form-item>
+        <n-alert v-if="reviewError" type="error" :bordered="false" class="mb-3">{{ reviewError }}</n-alert>
+        <div class="flex justify-end gap-2">
+          <n-button secondary :disabled="reviewSubmitting" @click="showReview = false">取消</n-button>
+          <n-button
+            :type="reviewAction === 'approve' ? 'primary' : 'error'"
+            :loading="reviewSubmitting"
+            @click="submitReview"
+          >
+            {{ reviewAction === 'approve' ? '确认通过' : '确认驳回' }}
+          </n-button>
         </div>
       </n-form>
     </n-modal>
