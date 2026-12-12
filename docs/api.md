@@ -26,7 +26,10 @@
 | 方法 | 路径 | 鉴权 | 参数 |
 | --- | --- | --- | --- |
 | GET | `/questions` | 无 | `q, module, second_level, qid, limit(1-200, 默认 20), offset(≥0)` |
+| GET | `/papers` | 无 | `year(1900-2999), region, subject, q(标题模糊，大小写不敏感), page(≥1)+page_size(1-200) 或 limit(1-200)+offset(≥0)`；只返回 `status=active` 的试卷 |
 | GET | `/search` | 无 | `q`（必填字符串，可为空）, `limit(1-200, 默认 20)` |
+
+`/papers` 返回 `{total, page, page_size, items:[{id, title, subject, year, region, question_count, status, ...}]}`；`limit/offset` 与 `page/page_size` 同时给出时以 `limit/offset` 为准，旧调用方无需改动。
 
 `/questions` 返回 `{total, items:[{id, qid, module, second_level, question_type, stem, options, answer, explanation, source}]}`。
 

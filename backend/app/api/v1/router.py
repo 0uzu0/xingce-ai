@@ -1180,11 +1180,45 @@ def list_papers(
     user: UserDep,
     page: AnnotatedInt = Query(1, ge=1),
     page_size: AnnotatedInt = Query(20, ge=1, le=200),
+    year: int | None = Query(None, ge=1900, le=2999),
+    region: str | None = Query(None, min_length=1, max_length=64),
+    subject: str | None = Query(None, min_length=1, max_length=64),
+    q: str | None = Query(None, min_length=1, max_length=100),
+    limit: int | None = Query(None, ge=1, le=200),
+    offset: int | None = Query(None, ge=0),
 ):
-    stmt = select(ExamPaper).where(ExamPaper.status == "active")
-    total = int(db.scalar(select(func.count()).select_from(ExamPaper).where(ExamPaper.status == "active")) or 0)
-    rows = list(db.scalars(stmt.order_by(ExamPaper.id).offset((page - 1) * page_size).limit(page_size)))
+    """Filterable paper list.
+
+    ``year`` / ``region`` / ``subject`` narrow the list, ``q`` matches the title
+    case-insensitively. Both pagination styles are accepted: ``page`` +
+    ``page_size`` (the original contract) or ``limit`` + ``offset``; when the
+    latter is given it wins, so existing clients keep working unchanged.
+    """
+    if limit is not None:
+        page_size = limit
+    if offset is not None:
+        page = offset // page_size + 1
+    filters = [ExamPaper.status == "active"]
+    if year is not None:
+        filters.append(ExamPaper.year == year)
+    if region:
+        filters.append(ExamPaper.region == region.strip())
+    if subject:
+        filters.append(ExamPaper.subject == subject.strip())
+    if q:
+        filters.append(func.lower(ExamPaper.title).contains(q.strip().lower()))
+    total = int(db.scalar(select(func.count()).select_from(ExamPaper).where(*filters)) or 0)
+    rows = list(
+        db.scalars(
+            select(ExamPaper)
+            .where(*filters)
+            .order_by(ExamPaper.id)
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
+    )
     return _page([serialize.as_dict(row) for row in rows], total, page, page_size)
+
 
 
 @router.get("/subjects", tags=["questions"])
