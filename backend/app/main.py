@@ -71,7 +71,7 @@ def create_app() -> FastAPI:
     configure_logging()
     app = FastAPI(
         title="Xingce AI Backend",
-        version="0.1.0",
+        version="0.2.1",
         lifespan=lifespan,
     )
     app.add_middleware(

@@ -113,7 +113,7 @@ curl -X POST http://<NAS-IP>:8080/api/v1/admin/distill/process \
 
 ```bash
 cd /volume1/docker/xingce-ai
-sed -i 's/^XINGCE_VERSION=.*/XINGCE_VERSION=v0.2.0/' .env
+sed -i 's/^XINGCE_VERSION=.*/XINGCE_VERSION=v0.2.1/' .env
 docker compose pull
 docker compose up -d
 ```
@@ -157,7 +157,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 
 ### 9.1 数据卷权限（v0.2.x 升级必读）
 
-镜像以非 root 用户 `xingce`（uid 10001）运行。v0.2.0 起镜像入口脚本
+镜像以非 root 用户 `xingce`（uid 10001）运行。v0.2.0 起镜像入口脚本（v0.2.1 修掉 DDL 失败仍退出）
 `/app/docker-entrypoint.sh` 会先以 root 修正 `$XINGCE_DATA_DIR`（默认
 `/app/data`）的属主再降权，因此：
 

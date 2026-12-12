@@ -14,10 +14,20 @@ DATA_DIR="${XINGCE_DATA_DIR:-/app/data}"
 if [ "$(id -u)" = "0" ]; then
   mkdir -p "$DATA_DIR" 2>/dev/null || true
   if [ -d "$DATA_DIR" ]; then
-    chown -R xingce:xingce "$DATA_DIR" 2>/dev/null \
-      || echo "xingce-entrypoint: warning: could not chown $DATA_DIR (read-only mount?)" >&2
+    if ! chown -R xingce:xingce "$DATA_DIR" 2>/tmp/xingce-chown.err; then
+      echo "xingce-entrypoint: warning: chown $DATA_DIR failed: $(cat /tmp/xingce-chown.err 2>/dev/null)" >&2
+    fi
+  else
+    echo "xingce-entrypoint: warning: $DATA_DIR does not exist and could not be created" >&2
   fi
+
   if command -v gosu >/dev/null 2>&1; then
+    # Prove the drop actually leaves a writable data dir, and say so loudly
+    # before uvicorn starts, instead of surfacing as a bare 500 later.
+    if ! gosu xingce sh -c 'touch "$0/.write-probe" && rm -f "$0/.write-probe"' "$DATA_DIR" 2>/dev/null; then
+      echo "xingce-entrypoint: warning: $DATA_DIR is not writable by uid 10001; the API will start in read-only mode" >&2
+      ls -ld "$DATA_DIR" >&2 || true
+    fi
     exec gosu xingce "$@"
   fi
   echo "xingce-entrypoint: gosu missing, continuing as root" >&2

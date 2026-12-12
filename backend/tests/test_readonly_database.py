@@ -42,7 +42,7 @@ def memory_session():
 
 
 def test_writability_reports_reason(monkeypatch, tmp_path):
-    monkeypatch.setattr(database_module, "DB_PATH", tmp_path / "xingce.db")
+    monkeypatch.setattr(database_module, "DATABASE_URL", f"sqlite:///{tmp_path / 'xingce.db'}")
     monkeypatch.setattr(database_module.os, "access", lambda *args, **kwargs: False)
 
     writable, reason = database_module.database_writability()
@@ -52,10 +52,40 @@ def test_writability_reports_reason(monkeypatch, tmp_path):
     assert str(tmp_path) in reason
 
 
+def test_sqlite_path_from_url_variants():
+    assert database_module.sqlite_path_from_url("sqlite:////app/data/xingce.db") == Path(
+        "/app/data/xingce.db"
+    )
+    relative = database_module.sqlite_path_from_url("sqlite:///data/xingce.db")
+    assert relative is not None and relative.is_absolute()
+    assert relative.name == "xingce.db"
+    assert database_module.sqlite_path_from_url("sqlite://") is None
+    assert database_module.sqlite_path_from_url("postgresql://user@host/db") is None
+
+
+def test_prepare_schema_degrades_when_probe_passes_but_ddl_fails(monkeypatch, caplog, tmp_path):
+    """The probe is advisory: a passing probe must not resurrect the crash loop.
+
+    ``os.access`` and SQLite disagree in several real situations (a path that
+    is a directory, an unwritable journal, a URL/DB_PATH mismatch), so the DDL
+    attempt itself has to degrade instead of raising out of the lifespan.
+    """
+    missing = tmp_path / "absent" / "xingce.db"
+    engine = create_engine(f"sqlite:///{missing}")
+    monkeypatch.setattr(database_module, "database_writability", lambda *a, **k: (True, ""))
+
+    with caplog.at_level(logging.ERROR, logger="xingce.db"):
+        assert database_module.prepare_schema(engine) is False
+
+    assert "read-only mode" in caplog.text
+    assert "schema preparation failed" in caplog.text
+    engine.dispose()
+
+
 def test_prepare_schema_degrades_and_logs(monkeypatch, caplog):
     engine = create_engine("sqlite://", poolclass=StaticPool)
     monkeypatch.setattr(
-        database_module, "database_writability", lambda: (False, "database file is not writable: /app/data/xingce.db")
+        database_module, "database_writability", lambda *a, **k: (False, "database file is not writable: /app/data/xingce.db")
     )
 
     with caplog.at_level(logging.ERROR, logger="xingce.db"):
@@ -69,7 +99,7 @@ def test_prepare_schema_degrades_and_logs(monkeypatch, caplog):
 
 def test_prepare_schema_strict_mode_raises(monkeypatch):
     engine = create_engine("sqlite://", poolclass=StaticPool)
-    monkeypatch.setattr(database_module, "database_writability", lambda: (False, "nope"))
+    monkeypatch.setattr(database_module, "database_writability", lambda *a, **k: (False, "nope"))
 
     with pytest.raises(RuntimeError, match="read-only mode"):
         database_module.prepare_schema(engine, degraded_ok=False)

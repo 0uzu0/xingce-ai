@@ -9,6 +9,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from sqlalchemy import Boolean, Engine, create_engine, event, inspect
+from sqlalchemy.exc import DatabaseError, OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.schema import Column
 
@@ -260,7 +261,29 @@ def get_db() -> Iterator[Session]:
         db.close()
 
 
-def database_writability() -> tuple[bool, str]:
+def sqlite_path_from_url(url: str) -> Path | None:
+    """Filesystem path behind a SQLite URL, or None for other databases.
+
+    ``DB_PATH`` and ``DATABASE_URL`` can be configured independently, and when
+    only ``XINGCE_DATABASE_URL`` is set they may disagree — probing one while
+    SQLite opens the other produced "unable to open database file" on a path
+    the probe had declared writable. Always resolve from the URL the engine
+    actually uses.
+    """
+    if not url.startswith("sqlite"):
+        return None
+    _, _, tail = url.partition(":///")
+    if not tail or tail == ":memory:" or tail.startswith("file::memory:"):
+        return None
+    path = Path(tail)
+    if path.is_absolute() or tail.startswith("/"):
+        # A POSIX-absolute path is not "absolute" to pathlib on Windows (no
+        # drive letter), but it must never be resolved against the cwd.
+        return path
+    return (Path.cwd() / path).resolve()
+
+
+def database_writability(url: str | None = None) -> tuple[bool, str]:
     """Whether the application database accepts writes, with a reason when not.
 
     SQLite needs a writable *directory*, not just a writable file: the journal
@@ -273,17 +296,44 @@ def database_writability() -> tuple[bool, str]:
     Returns:
         ``(True, "")`` when writable, else ``(False, human_readable_reason)``.
     """
-    if not DATABASE_URL.startswith("sqlite"):
+    path = sqlite_path_from_url(url or DATABASE_URL)
+    if path is None:
         return True, ""
-    path = Path(DB_PATH)
     parent = path.parent
     if not parent.exists():
         return False, f"database directory does not exist: {parent}"
     if not os.access(parent, os.W_OK | os.X_OK):
         return False, f"database directory is not writable: {parent}"
-    if path.exists() and not os.access(path, os.W_OK):
-        return False, f"database file is not writable: {path}"
+    if path.exists():
+        if path.is_dir():
+            return False, f"database path is a directory: {path}"
+        if not os.access(path, os.W_OK):
+            return False, f"database file is not writable: {path}"
     return True, ""
+
+
+def _database_diagnostics(url: str | None = None) -> str:
+    """One line of facts to paste into a bug report when the DB is unusable."""
+    path = sqlite_path_from_url(url or DATABASE_URL)
+    parts = [
+        f"uid={getattr(os, 'getuid', lambda: 'n/a')()}",
+        f"url={url or DATABASE_URL}",
+        f"path={path}",
+        f"dir_exists={path.parent.exists() if path else 'n/a'}",
+    ]
+    if path is None:
+        return " ".join(parts)
+    for label, target in (("dir", path.parent), ("file", path)):
+        try:
+            stat = os.stat(target)
+        except OSError as exc:
+            parts.append(f"{label}_stat_error={exc}")
+            continue
+        parts.append(
+            f"{label}_owner={stat.st_uid}:{stat.st_gid} "
+            f"mode={oct(stat.st_mode & 0o777)}"
+        )
+    return " ".join(parts)
 
 
 def prepare_schema(engine: Engine, *, degraded_ok: bool = True) -> bool:
@@ -296,6 +346,11 @@ def prepare_schema(engine: Engine, *, degraded_ok: bool = True) -> bool:
     depending on the API's health. Instead the failure is reported once, with
     the concrete path and uid to fix, and the process keeps serving reads.
 
+    The writability probe is only advisory — ``os.access`` disagrees with
+    SQLite in several situations (root on a read-only mount, a path that is a
+    directory, an unwritable journal). The authoritative test is attempting the
+    DDL, so a failed attempt degrades exactly like a failed probe.
+
     Args:
         engine: Application engine.
         degraded_ok: When False, raise instead of continuing read-only.
@@ -303,19 +358,23 @@ def prepare_schema(engine: Engine, *, degraded_ok: bool = True) -> bool:
     Returns:
         True when the schema was prepared, False when running degraded.
     """
-    writable, reason = database_writability()
+    url = str(engine.url)
+    writable, reason = database_writability(url)
     if writable:
-        Base.metadata.create_all(bind=engine)
-        reconcile_legacy_columns(engine)
-        ensure_additive_columns(engine)
-        return True
+        try:
+            Base.metadata.create_all(bind=engine)
+            reconcile_legacy_columns(engine)
+            ensure_additive_columns(engine)
+            return True
+        except (OperationalError, DatabaseError) as exc:
+            reason = f"schema preparation failed: {getattr(exc, 'orig', exc)}"
 
-    uid = getattr(os, "getuid", lambda: "n/a")()
     message = (
         "database is not writable; starting in read-only mode: "
-        f"{reason} (process uid={uid}). Fix ownership, e.g. "
-        f"`docker compose run --rm --entrypoint sh api -c 'chown -R 10001:10001 /app/data'` "
-        "or set the volume to a writable directory."
+        f"{reason}. diagnostics: {_database_diagnostics(url)}. "
+        "Fix ownership, e.g. "
+        "`docker compose run --rm --entrypoint sh api -c 'chown -R 10001:10001 /app/data'` "
+        "or point the volume at a writable local directory."
     )
     logging.getLogger("xingce.db").error(message)
     if not degraded_ok:
