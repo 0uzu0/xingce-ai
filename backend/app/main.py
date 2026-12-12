@@ -1,4 +1,4 @@
-"""Application factory: API prefix, CORS, structured logging, global errors."""
+﻿"""Application factory: API prefix, CORS, structured logging, global errors."""
 from __future__ import annotations
 
 import asyncio
@@ -71,7 +71,7 @@ def create_app() -> FastAPI:
     configure_logging()
     app = FastAPI(
         title="Xingce AI Backend",
-        version="0.2.3",
+        version="0.2.4",
         lifespan=lifespan,
     )
     app.add_middleware(

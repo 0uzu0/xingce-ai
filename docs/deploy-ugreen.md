@@ -113,7 +113,7 @@ curl -X POST http://<NAS-IP>:8080/api/v1/admin/distill/process \
 
 ```bash
 cd /volume1/docker/xingce-ai
-sed -i 's/^XINGCE_VERSION=.*/XINGCE_VERSION=v0.2.3/' .env
+sed -i 's/^XINGCE_VERSION=.*/XINGCE_VERSION=v0.2.4/' .env
 docker compose pull
 docker compose up -d
 ```
@@ -169,6 +169,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 | 登录 401 | 用 `.env` 里的 `XINGCE_ADMIN_EMAIL`；改过密码后 env 里的旧密码不再生效 |
 | 注册返回 400 "Admin registration is disabled" | 正常：管理员只能由 env 引导创建，前端注册默认是 student |
 | 同步 502 SyncError | 容器内没有 git 或网络不通：`docker compose exec api git --version` |
+| 同步返回 `blocked: true`、日志 `github_sync_blocked` | 设计如此：`role=official` 的仓库不允许同步 `main`/`master`/`trunk`。自己 fork 的仓库请把 role 改成 `fork`（仓库管理 → 编辑，或 `PATCH /api/v1/admin/repos/1 {"role":"fork"}`） |
 
 ### 9.1 数据卷权限（v0.2.x 升级必读）
 

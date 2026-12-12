@@ -550,6 +550,9 @@ onUnmounted(stopSteps)
         <div class="p-4">
           <empty-state v-if="!report" message="尚未执行同步，结果将在此展示" />
           <div v-else class="space-y-4">
+            <n-alert v-if="report.blocked && report.reason" type="error" :bordered="false">
+              {{ report.reason }}
+            </n-alert>
             <n-descriptions :column="2" bordered size="small" label-placement="left">
               <n-descriptions-item label="仓库">{{ report.repository_name || selectedRepo?.name || '—' }}</n-descriptions-item>
               <n-descriptions-item label="分支">{{ report.branch || '—' }}</n-descriptions-item>

@@ -90,6 +90,8 @@ class SyncReport:
     protected: bool = True
     official_overwritten: bool = False
     blocked: bool = False
+    # Human-readable explanation for a blocked/protected run, surfaced by the UI.
+    reason: str | None = None
     # ``base_commit`` is the commit the sync started from (the previously synced
     # commit unless the caller pinned one); ``head_commit`` is the commit that is
     # recorded for the import. Both are also persisted in ``summary_json``.
@@ -225,6 +227,11 @@ def sync_repository(
             changes=[],
             protected=True,
             blocked=True,
+            reason=(
+                f"官方仓库的 {repo.branch} 分支受保护，未执行同步。"
+                "若这是你自己的仓库，请把该仓库的 role 改为 fork（仓库管理 → 编辑，"
+                f'或 PATCH /api/v1/admin/repos/{repo.id} {{"role": "fork"}}）后重试。'
+            ),
             base_commit=base_commit or repo.last_sync_commit,
             head_commit=repo.last_sync_commit,
         )

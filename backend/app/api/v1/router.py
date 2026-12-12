@@ -537,6 +537,41 @@ def admin_syncs(db: Db, admin: AdminDep):
     return github_service.list_syncs(db)
 
 
+def _source_payload(repo: GithubRepository) -> dict[str, Any]:
+    """Project a repository row onto the ``SourceInfo`` shape the UI expects."""
+    data = serialize.as_dict(repo)
+    role = (repo.role or "").lower()
+    data.update(
+        {
+            "name": repo.name or repo.full_name,
+            "repo_url": repo.url,
+            "is_fork": role == "fork",
+            "is_enabled": bool(repo.enabled),
+            "upstream": repo.upstream_full_name,
+            "fork_of": repo.upstream_full_name,
+            "base_commit": repo.last_sync_commit,
+            "priority": None,
+            "last_synced_at": None,
+        }
+    )
+    return data
+
+
+@router.get("/admin/sources", tags=["admin"])
+def admin_sources(db: Db, admin: AdminDep):
+    """Data-source list consumed by the repository page.
+
+    Sources and repositories are the same rows today; the endpoint exists so the
+    frontend stops probing a missing route (and logging a 404 for every load).
+    """
+    return [_source_payload(repo) for repo in github_service.list_repositories(db)]
+
+
+@router.post("/admin/sources/{source_id}/sync", tags=["admin"])
+def admin_sync_source(source_id: int, db: Db, admin: AdminDep, dry_run: bool = False):
+    return admin_sync_repo(source_id, db=db, admin=admin, dry_run=dry_run)
+
+
 @router.patch("/admin/repos/{repo_id}", tags=["admin"])
 def admin_update_repo(repo_id: int, payload: RepoSettingsUpdate, db: Db, admin: AdminDep):
     """Update branch, data-source lineage or the scheduled-sync policy.

@@ -1019,6 +1019,7 @@ export interface SyncReport {
   applied?: boolean | null
   protected?: boolean | null
   blocked?: boolean | null
+  reason?: string | null
   official_overwritten?: boolean | null
   checks?: Record<string, unknown> | null
   added?: number | null

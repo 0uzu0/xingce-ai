@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, h, onMounted, reactive, ref } from 'vue'
 import {
   NAlert,
@@ -376,7 +376,7 @@ async function loadSources() {
   try {
     sources.value = await adminApi.listSources()
   } catch {
-    // Endpoint may not exist yet — leave the section empty instead of breaking the page
+    // Keep the section empty when the source list cannot be loaded
     sources.value = []
   } finally {
     sourceLoading.value = false
