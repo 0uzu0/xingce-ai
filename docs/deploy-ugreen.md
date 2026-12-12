@@ -128,6 +128,18 @@ cd /volume1/docker/xingce-ai
 tar czf /volume1/backup/xingce-$(date +%F).tar.gz data .env
 ```
 
+> 上面这条适用于把 `data` 目录 bind mount 进容器的写法。若用默认的 named volume
+> `xingce-data`（数据不在 `./data` 里），改成从卷里打包：
+
+```bash
+docker run --rm -v xingce-ai_xingce-data:/data -v /volume1/backup:/backup alpine \
+  tar czf /backup/xingce-$(date +%F).tar.gz -C /data .
+cp .env /volume1/backup/.env.$(date +%F)
+```
+
+> 卷名以 `docker volume ls | grep xingce` 为准（项目名不同则前缀不同）。恢复：
+> `docker run --rm -v <卷名>:/data -v /volume1/backup:/backup alpine tar xzf /backup/xingce-<日期>.tar.gz -C /data`
+
 SQLite 使用 WAL 模式，热备份建议先停 api：
 
 ```bash
