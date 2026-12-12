@@ -96,3 +96,23 @@ def test_health_reports_ok_database(monkeypatch, memory_session):
 
     assert payload["status"] == "ok"
     assert payload["database"] == "ok"
+
+
+def test_health_survives_unreadable_database(monkeypatch):
+    from sqlalchemy.exc import OperationalError
+
+    import app.api.v1.router as router_module
+
+    def explode(_self):
+        raise OperationalError("PRAGMA", {}, Exception("attempt to write a readonly database"))
+
+    monkeypatch.setattr(
+        router_module.QuestionRepository, "counts", explode, raising=True
+    )
+    monkeypatch.setattr(database_module, "database_writability", lambda: (True, ""))
+
+    payload = router_module.health(object())
+
+    assert payload["status"] == "degraded"
+    assert payload["database"] == "read-only"
+    assert payload["questions"] is None

@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 from fastapi import APIRouter, BackgroundTasks, Path, Query
 from sqlalchemy import func, select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.deps import AdminUser, CurrentUser, DbSession, SessionMakerDep
@@ -96,12 +97,20 @@ AnnotatedInt = int
 def health(db: Db):
     from app.database import database_writability
 
-    counts = QuestionRepository(db).counts()
     writable, _reason = database_writability()
+    try:
+        counts = QuestionRepository(db).counts()
+        questions, papers = counts["questions"], counts["papers"]
+    except OperationalError:
+        # A read-only database can fail even to read (WAL recovery needs the
+        # sidecars). Health must still answer, otherwise the container looks
+        # dead and operators lose the one endpoint that explains why.
+        questions = papers = None
+        writable = False
     return {
         "status": "ok" if writable else "degraded",
-        "questions": counts["questions"],
-        "papers": counts["papers"],
+        "questions": questions,
+        "papers": papers,
         "database": "ok" if writable else "read-only",
     }
 
