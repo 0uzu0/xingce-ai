@@ -42,6 +42,10 @@ name: xingce-ai
 x-backend-env: &backend-env
   TZ: ${TZ:-Asia/Shanghai}
   XINGCE_DATA_DIR: /app/data
+  # 容器内进程以哪个 uid:gid 运行（入口脚本 chown 后降权到这里）。
+  # 若平台强制了别的 uid（如 UGOS 的 10000），把它设成同一个值即可。
+  XINGCE_RUN_UID: ${XINGCE_RUN_UID:-10001}
+  XINGCE_RUN_GID: ${XINGCE_RUN_GID:-10001}
   XINGCE_DB_PATH: /app/data/xingce.db
   XINGCE_DATABASE_URL: sqlite:////app/data/xingce.db
   XINGCE_CORS_ORIGINS: ${XINGCE_CORS_ORIGINS:-*}
@@ -101,9 +105,10 @@ services:
       TZ: ${TZ:-Asia/Shanghai}
     ports:
       # 宿主端口:容器端口，绿联 NAS 上用 8080 或你想开的端口
-      - "${XINGCE_PORT:-8080}:80"
+      # （容器内 nginx 以非特权 8080 监听，见 frontend/Dockerfile）
+      - "${XINGCE_PORT:-8080}:8080"
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
       interval: 30s
       timeout: 5s
       retries: 3

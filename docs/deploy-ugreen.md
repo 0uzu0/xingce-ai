@@ -66,7 +66,7 @@ docker compose ps          # api 应为 healthy
 > 或改用源码构建（见第 8 节）。
 
 UGOS 图形界面同样可用：**Docker → 项目 → 新增 → 选择该目录的 docker-compose.yml**，
-端口映射保持 `8080:80` 即可。
+端口映射保持 `8080:8080`（v0.2.2 起容器内 nginx 监听 8080；更早的镜像为 `8080:80`）。
 
 ## 4. 导入题库（二选一）
 
@@ -113,7 +113,7 @@ curl -X POST http://<NAS-IP>:8080/api/v1/admin/distill/process \
 
 ```bash
 cd /volume1/docker/xingce-ai
-sed -i 's/^XINGCE_VERSION=.*/XINGCE_VERSION=v0.2.1/' .env
+sed -i 's/^XINGCE_VERSION=.*/XINGCE_VERSION=v0.2.2/' .env
 docker compose pull
 docker compose up -d
 ```
@@ -149,6 +149,8 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 | `api` 一直 unhealthy | `docker compose logs api`，多为 `/app/data` 无写权限 |
 | `attempt to write a readonly database` / `exited with code 3 (restarting)` | 数据卷属主不是 uid 10001（旧镜像以 root 跑过，或 NAS 上手工建了目录）。镜像入口脚本会自动 `chown`，仍失败时手动：`docker compose run --rm --entrypoint sh api -c 'chown -R 10001:10001 /app/data'`，然后 `docker compose up -d` |
 | `dependency failed to start: container xingce-ai-api is unhealthy` | 只是连坐：先修 api。api 修好后 web 会自动重启；必要时 `docker compose up -d --force-recreate web` |
+| `mkdir() "/var/cache/nginx/client_temp" failed (13: Permission denied)`、`nginx: [warn] the "user" directive makes sense only if the master process runs with super-user privileges` | 容器被强制以非 root 用户启动（compose 的 `user:`、UGOS 的 user 设置、K8s `runAsUser`）。v0.2.2 起 web 镜像改用非特权 nginx（监听 8080，pid/temp 在 `/tmp`），任意 uid 都能起；旧镜像请去掉 `user:` 覆盖或设 `user: "0:0"` |
+| 日志出现 `running as uid 10000:10000 but /app/data is not writable by it` | 平台强制了 uid，而数据卷属主不是它。见 §9.2 |
 | `/api/v1/health` 返回 `"status": "degraded"`、`"database": "read-only"` | 后端以只读模式活着（防止 crash-loop），按上一行修权限；修好后重启 api |
 | 8080 打不开 | `docker compose ps` 看 web 是否起来；确认端口没被 UGOS 应用占用 |
 | 登录 401 | 用 `.env` 里的 `XINGCE_ADMIN_EMAIL`；改过密码后 env 里的旧密码不再生效 |
@@ -171,3 +173,34 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 后端启动时若发现数据库不可写，不会再退出，而是记录一条含路径与 uid 的错误
 日志并继续提供只读服务，`/api/v1/health` 返回 `"status": "degraded"`、
 `"database": "read-only"`，方便进入容器排查而不是无限重启。
+
+### 9.2 平台强制了别的 uid（v0.2.2）
+
+有些环境不让容器以 root 启动：compose 里写了 `user: "10000:10000"`、UGOS
+的 Docker 界面指定了运行用户、K8s 设了 `runAsUser`。此时入口脚本没有权限
+chown，日志会明确写出冲突：
+
+```
+xingce-entrypoint: warning: running as uid 10000:10000 but /app/data is not writable by it.
+xingce-entrypoint: fix on the host: sudo chown -R 10000:10000 <host path mounted at /app/data>
+```
+
+两种修法，任选其一：
+
+1. **让属主跟随平台 uid**（推荐，权限最小）：
+
+   ```bash
+   # 宿主机上，对 compose 里挂到 /app/data 的那个目录执行
+   sudo chown -R 10000:10000 /volume1/docker/xingce-ai/data
+   # 并在 deploy/.env 里对齐，入口脚本的写探针与降权都按这个 uid
+   XINGCE_RUN_UID=10000
+   XINGCE_RUN_GID=10000
+   docker compose up -d --force-recreate api worker scheduler
+   ```
+
+2. **去掉非 root 限制**，让入口脚本自己 chown 到 10001：
+   删除 compose / 平台设置里的 `user:`（或设为 `user: "0:0"`）。
+
+web 容器不需要这一步：v0.2.2 起它基于 `nginx-unprivileged`，以 8080 监听、
+pid 与临时文件都在 `/tmp`，任何 uid 都能启动。旧版本镜像在非 root 下会以
+`mkdir() "/var/cache/nginx/client_temp" failed` 反复重启。
