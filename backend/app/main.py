@@ -26,21 +26,17 @@ from app.observability import JsonFormatter, configure_logging
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     configure_logging()
-    from app.database import SessionLocal, engine, ensure_additive_columns, reconcile_legacy_columns
-    from app.models import Base
+    from app.database import SessionLocal, engine, prepare_schema
     from app.services.search_service import ensure_fts
 
-    Base.metadata.create_all(bind=engine)
-    ensure_fts(engine)
-    # Heal pre-rename column names (e.g. sync_changes.history_id) so staging
-    # syncs keep working on databases created by an older schema.
-    reconcile_legacy_columns(engine)
-    # ``create_all`` never alters existing tables; add the columns a locally
-    # created SQLite database is missing (deployments use alembic instead).
-    ensure_additive_columns(engine)
+    # DDL, FTS and the admin bootstrap all write; a read-only data volume must
+    # not turn into a crash loop that also blocks every dependent container.
+    writable = prepare_schema(engine)
+    app.state.db_writable = writable
+    if writable:
+        ensure_fts(engine)
 
-    if settings.admin_email and settings.admin_password:
-        from app.database import SessionLocal
+    if writable and settings.admin_email and settings.admin_password:
         from app.services.auth_service import AuthError, ensure_admin
 
         with SessionLocal() as db:
@@ -57,7 +53,7 @@ async def lifespan(app: FastAPI):
     # Per-repository scheduled sync runs in-process; disabled unless configured.
     auto_sync_stop = asyncio.Event()
     auto_sync_task: asyncio.Task | None = None
-    if settings.auto_sync_enabled:
+    if settings.auto_sync_enabled and writable:
         from app.services.auto_sync_service import auto_sync_loop
 
         auto_sync_task = asyncio.create_task(

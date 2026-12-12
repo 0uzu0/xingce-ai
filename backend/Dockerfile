@@ -26,7 +26,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 # git is required by the GitHub repository sync (clone/fetch staging copy);
 # ca-certificates is needed for HTTPS clones and model API calls.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git ca-certificates \
+    && apt-get install -y --no-install-recommends git ca-certificates gosu \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --system --uid 10001 --home /app --shell /usr/sbin/nologin xingce \
     && mkdir -p /app/data \
@@ -36,7 +36,12 @@ WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
 COPY --chown=xingce:xingce . /app
 
-USER xingce
+# The entrypoint starts as root only to repair ownership of the mounted data
+# volume (a volume created by an older root-running image stays root-owned),
+# then drops to uid 10001. Without it an upgrade fails with SQLite's
+# "attempt to write a readonly database" and the API crash-loops.
+RUN chmod 0755 /app/docker-entrypoint.sh
+ENTRYPOINT ["/app/docker-entrypoint.sh"]
 
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

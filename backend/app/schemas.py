@@ -29,6 +29,9 @@ class HealthOut(BaseModel):
     status: str
     questions: int | None = None
     papers: int | None = None
+    # "ok" or "read-only": a degraded process still answers, so operators can
+    # reach the API and fix the volume instead of chasing a crash loop.
+    database: str = "ok"
 
 
 class LoginRequest(BaseModel):

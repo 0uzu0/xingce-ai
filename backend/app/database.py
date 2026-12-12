@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import logging
+import os
 import sqlite3
 from collections.abc import Iterator
+from pathlib import Path
 
 from sqlalchemy import Boolean, Engine, create_engine, event, inspect
 from sqlalchemy.orm import Session, sessionmaker
@@ -256,3 +258,66 @@ def get_db() -> Iterator[Session]:
         yield db
     finally:
         db.close()
+
+
+def database_writability() -> tuple[bool, str]:
+    """Whether the application database accepts writes, with a reason when not.
+
+    SQLite needs a writable *directory*, not just a writable file: the journal
+    and WAL sidecars live next to the database. The classic container failure
+    this guards against is a data volume whose files are still owned by root
+    while the image runs as an unprivileged user — SQLite then reports the
+    misleading "attempt to write a readonly database" even for a plain
+    ``PRAGMA table_info``.
+
+    Returns:
+        ``(True, "")`` when writable, else ``(False, human_readable_reason)``.
+    """
+    if not DATABASE_URL.startswith("sqlite"):
+        return True, ""
+    path = Path(DB_PATH)
+    parent = path.parent
+    if not parent.exists():
+        return False, f"database directory does not exist: {parent}"
+    if not os.access(parent, os.W_OK | os.X_OK):
+        return False, f"database directory is not writable: {parent}"
+    if path.exists() and not os.access(path, os.W_OK):
+        return False, f"database file is not writable: {path}"
+    return True, ""
+
+
+def prepare_schema(engine: Engine, *, degraded_ok: bool = True) -> bool:
+    """Create/repair the schema when the database is writable.
+
+    ``Base.metadata.create_all`` needs write access even with ``checkfirst``
+    (it issues ``PRAGMA table_info`` on a read-write connection). A read-only
+    database therefore used to abort application startup, turning a storage
+    permission problem into a crash loop that also took down every container
+    depending on the API's health. Instead the failure is reported once, with
+    the concrete path and uid to fix, and the process keeps serving reads.
+
+    Args:
+        engine: Application engine.
+        degraded_ok: When False, raise instead of continuing read-only.
+
+    Returns:
+        True when the schema was prepared, False when running degraded.
+    """
+    writable, reason = database_writability()
+    if writable:
+        Base.metadata.create_all(bind=engine)
+        reconcile_legacy_columns(engine)
+        ensure_additive_columns(engine)
+        return True
+
+    uid = getattr(os, "getuid", lambda: "n/a")()
+    message = (
+        "database is not writable; starting in read-only mode: "
+        f"{reason} (process uid={uid}). Fix ownership, e.g. "
+        f"`docker compose run --rm --entrypoint sh api -c 'chown -R 10001:10001 /app/data'` "
+        "or set the volume to a writable directory."
+    )
+    logging.getLogger("xingce.db").error(message)
+    if not degraded_ok:
+        raise RuntimeError(message)
+    return False

@@ -94,8 +94,16 @@ AnnotatedInt = int
 
 @router.get("/health", response_model=HealthOut, tags=["system"])
 def health(db: Db):
+    from app.database import database_writability
+
     counts = QuestionRepository(db).counts()
-    return {"status": "ok", "questions": counts["questions"], "papers": counts["papers"]}
+    writable, _reason = database_writability()
+    return {
+        "status": "ok" if writable else "degraded",
+        "questions": counts["questions"],
+        "papers": counts["papers"],
+        "database": "ok" if writable else "read-only",
+    }
 
 
 @router.post("/auth/register", response_model=UserOut, tags=["auth"])

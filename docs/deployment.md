@@ -44,6 +44,20 @@ docker compose up -d
 docker compose exec api alembic upgrade head
 ```
 
+### 数据卷权限与只读降级
+
+镜像以 `xingce`（uid 10001）运行，入口脚本 `docker-entrypoint.sh` 会先以 root
+修正 `$XINGCE_DATA_DIR`（默认 `/app/data`）属主再降权，因此旧镜像留下的
+root 属主卷、或 NAS 上手工建的目录都能直接升级。若目录本身不可写（`:ro`
+挂载、只读共享），入口脚本 chown 失败，后端不再 crash-loop，而是：
+
+- 记录一条含路径与 uid 的 `xingce.db` 错误日志；
+- 跳过 DDL/FTS/管理员引导，只读启动，写接口返回 5xx；
+- `/api/v1/health` 返回 `{"status": "degraded", "database": "read-only"}`。
+
+修好属主后 `docker compose up -d --force-recreate api` 即可恢复正常。
+SQLite 不要放在 SMB/NFS 上（WAL 与文件锁不可靠）。
+
 ## 配置
 - `XINGCE_VERSION`：镜像 tag，与 Release 一致；空则 `latest`。
 - `XINGCE_PORT`：宿主端口，默认 8080。

@@ -147,7 +147,27 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 | 现象 | 处理 |
 | --- | --- |
 | `api` 一直 unhealthy | `docker compose logs api`，多为 `/app/data` 无写权限 |
+| `attempt to write a readonly database` / `exited with code 3 (restarting)` | 数据卷属主不是 uid 10001（旧镜像以 root 跑过，或 NAS 上手工建了目录）。镜像入口脚本会自动 `chown`，仍失败时手动：`docker compose run --rm --entrypoint sh api -c 'chown -R 10001:10001 /app/data'`，然后 `docker compose up -d` |
+| `dependency failed to start: container xingce-ai-api is unhealthy` | 只是连坐：先修 api。api 修好后 web 会自动重启；必要时 `docker compose up -d --force-recreate web` |
+| `/api/v1/health` 返回 `"status": "degraded"`、`"database": "read-only"` | 后端以只读模式活着（防止 crash-loop），按上一行修权限；修好后重启 api |
 | 8080 打不开 | `docker compose ps` 看 web 是否起来；确认端口没被 UGOS 应用占用 |
 | 登录 401 | 用 `.env` 里的 `XINGCE_ADMIN_EMAIL`；改过密码后 env 里的旧密码不再生效 |
 | 注册返回 400 "Admin registration is disabled" | 正常：管理员只能由 env 引导创建，前端注册默认是 student |
 | 同步 502 SyncError | 容器内没有 git 或网络不通：`docker compose exec api git --version` |
+
+### 9.1 数据卷权限（v0.2.x 升级必读）
+
+镜像以非 root 用户 `xingce`（uid 10001）运行。v0.2.0 起镜像入口脚本
+`/app/docker-entrypoint.sh` 会先以 root 修正 `$XINGCE_DATA_DIR`（默认
+`/app/data`）的属主再降权，因此：
+
+- named volume `xingce-data` 无需手工 chown；
+- 绑定挂载 NAS 共享目录（如 `/volume1/docker/xingce-ai/data:/app/data`）时，
+  入口脚本同样会尝试 chown；若该目录本身只读（SMB/NFS 只读、`:ro`），chown
+  失败，后端会以只读模式启动并在 `/health` 报 `degraded`；
+- 不要把 SQLite 放在 SMB/NFS 上：WAL 与文件锁在部分网络文件系统上不可靠，
+  请用本地磁盘目录或 named volume。
+
+后端启动时若发现数据库不可写，不会再退出，而是记录一条含路径与 uid 的错误
+日志并继续提供只读服务，`/api/v1/health` 返回 `"status": "degraded"`、
+`"database": "read-only"`，方便进入容器排查而不是无限重启。

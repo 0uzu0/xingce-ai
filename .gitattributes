@@ -1,0 +1,4 @@
+# Shell scripts must keep LF endings: the container entrypoint is exec'd by
+# /bin/sh inside a Linux image, and CRLF would fail with "no such file".
+*.sh text eol=lf
+backend/docker-entrypoint.sh text eol=lf
