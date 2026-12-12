@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, h, onMounted, reactive, ref } from 'vue'
 import {
   NAlert,
@@ -14,6 +14,7 @@ import {
   NSelect,
   NSwitch,
   NTag,
+  useDialog,
   useMessage,
   type DataTableColumns,
   type FormInst,
@@ -58,9 +59,13 @@ interface CachedSyncReport {
 }
 
 const message = useMessage()
+const dialog = useDialog()
 
 const repos = ref<RepoInfo[]>([])
 const sources = ref<SourceInfo[]>([])
+/** 是否把已归档仓库也列出来（GET /admin/repos?include_archived=true）。 */
+const includeArchived = ref(false)
+const lifecycleBusy = ref<number | null>(null)
 const loading = ref(true)
 const error = ref('')
 const sourceLoading = ref(false)
@@ -82,6 +87,7 @@ const editSaving = ref(false)
 const editError = ref('')
 const editForm = reactive({
   branch: '',
+  role: '',
   parent_repository_id: null as number | null,
   upstream_full_name: '',
   auto_sync_enabled: false,
@@ -111,8 +117,10 @@ const report = ref<SyncReport | null>(null)
 const reportMode = ref<'dry-run' | 'apply'>('dry-run')
 
 const roleOptions = [
-  { label: '官方（official）', value: 'official' },
+  { label: '官方（official，main 分支受保护）', value: 'official' },
+  { label: '派生 fork（可同步 main 分支）', value: 'fork' },
   { label: '暂存（staging）', value: 'staging' },
+  { label: '远程（remote）', value: 'remote' },
 ]
 
 /**
@@ -174,8 +182,16 @@ const rules: FormRules = {
 }
 
 function roleTag(role: string | null | undefined) {
-  const label = role === 'official' ? '官方' : role === 'staging' ? '暂存' : role || '未设置'
-  const type = role === 'official' ? 'success' : role === 'staging' ? 'warning' : 'default'
+  const label =
+    role === 'official'
+      ? '官方'
+      : role === 'fork'
+        ? '派生'
+        : role === 'staging'
+          ? '暂存'
+          : role || '未设置'
+  const type =
+    role === 'official' ? 'success' : role === 'fork' ? 'info' : role === 'staging' ? 'warning' : 'default'
   return h(NTag, { size: 'small', type, bordered: false }, { default: () => label })
 }
 
@@ -243,20 +259,37 @@ const columns = computed<DataTableColumns<RepoInfo>>(() => [
   {
     title: '操作',
     key: 'actions',
-    width: 160,
+    width: 220,
     render: (row) =>
-      h('div', { class: 'flex flex-wrap gap-1' }, [
-        h(
-          NButton,
-          { size: 'small', secondary: true, type: 'primary', onClick: () => openSync(row, 'repo') },
-          { default: () => '立即同步' },
-        ),
-        h(
-          NButton,
-          { size: 'small', secondary: true, onClick: () => openEdit(row) },
-          { default: () => '设置' },
-        ),
-      ]),
+      h(
+        'div',
+        { class: 'flex flex-wrap gap-1' },
+        row.is_archived
+          ? [
+              h(
+                NButton,
+                { size: 'small', secondary: true, type: 'primary', onClick: () => restoreRow(row) },
+                { default: () => '恢复' },
+              ),
+            ]
+          : [
+              h(
+                NButton,
+                { size: 'small', secondary: true, type: 'primary', onClick: () => openSync(row, 'repo') },
+                { default: () => '立即同步' },
+              ),
+              h(
+                NButton,
+                { size: 'small', secondary: true, onClick: () => openEdit(row) },
+                { default: () => '设置' },
+              ),
+              h(
+                NButton,
+                { size: 'small', secondary: true, type: 'error', onClick: () => confirmDelete(row) },
+                { default: () => '删除' },
+              ),
+            ],
+      ),
   },
 ])
 
@@ -361,13 +394,77 @@ async function loadRepos() {
   loading.value = true
   error.value = ''
   try {
-    repos.value = await adminApi.repos()
+    repos.value = await adminApi.repos(includeArchived.value)
   } catch (e) {
     repos.value = []
     error.value = e instanceof ApiError ? e.message : '加载仓库列表失败'
   } finally {
     loading.value = false
   }
+}
+
+/**
+ * 删除仓库：默认归档（保留同步历史与来源文件），也可以选择彻底删除。
+ * 彻底删除只有在该仓库没有同步历史/来源文件时才会成功，否则后端返回 409
+ * 并提示改用归档——不会静默丢数据。
+ */
+function confirmDelete(row: RepoInfo) {
+  dialog.warning({
+    title: '删除仓库',
+    content:
+      `「${row.full_name || row.name}」将不再出现在列表中，定时同步会关闭。默认归档：同步历史与来源文件全部保留，可随时恢复。`,
+    positiveText: '归档（推荐）',
+    negativeText: '取消',
+    onPositiveClick: () => archiveRow(row),
+  })
+}
+
+async function archiveRow(row: RepoInfo) {
+  lifecycleBusy.value = row.id
+  try {
+    const result = await adminApi.deleteRepo(row.id)
+    message.success(result.message || '已归档')
+    await Promise.all([loadRepos(), loadSchedule()])
+  } catch (e) {
+    message.error(e instanceof ApiError ? e.message : '归档仓库失败')
+  } finally {
+    lifecycleBusy.value = null
+  }
+}
+
+async function restoreRow(row: RepoInfo) {
+  lifecycleBusy.value = row.id
+  try {
+    const result = await adminApi.restoreRepo(row.id)
+    message.success(result.message || '已恢复')
+    await Promise.all([loadRepos(), loadSchedule()])
+  } catch (e) {
+    message.error(e instanceof ApiError ? e.message : '恢复仓库失败')
+  } finally {
+    lifecycleBusy.value = null
+  }
+}
+
+/** 在编辑弹窗里彻底删除（仅当仓库没有子记录时可用，409 会显示后端原因）。 */
+async function hardDeleteRow(row: RepoInfo) {
+  dialog.error({
+    title: '彻底删除仓库',
+    content: `确定要彻底删除「${row.full_name || row.name}」吗？此操作不可恢复；只有没有同步历史和来源文件的仓库才能彻底删除。`,
+    positiveText: '彻底删除',
+    negativeText: '取消',
+    onPositiveClick: async () => {
+      lifecycleBusy.value = row.id
+      try {
+        const result = await adminApi.deleteRepo(row.id, true)
+        message.success(result.message || '已彻底删除')
+        await Promise.all([loadRepos(), loadSchedule()])
+      } catch (e) {
+        message.error(e instanceof ApiError ? e.message : '彻底删除失败')
+      } finally {
+        lifecycleBusy.value = null
+      }
+    },
+  })
 }
 
 async function loadSources() {
@@ -433,6 +530,7 @@ async function runDue() {
 function openEdit(row: RepoInfo) {
   editTarget.value = row
   editForm.branch = row.branch ?? 'main'
+  editForm.role = row.role ?? ''
   editForm.parent_repository_id = row.parent_repository_id ?? null
   editForm.upstream_full_name = row.upstream_full_name ?? ''
   editForm.auto_sync_enabled = row.auto_sync_enabled ?? false
@@ -449,6 +547,7 @@ async function submitEdit() {
   try {
     await adminApi.updateRepo(target.id, {
       branch: editForm.branch.trim() || 'main',
+      role: editForm.role || undefined,
       parent_repository_id: editForm.parent_repository_id,
       upstream_full_name: editForm.upstream_full_name.trim() || null,
       auto_sync_enabled: editForm.auto_sync_enabled,
@@ -666,7 +765,13 @@ onMounted(() => {
     <DataCard class="mt-4">
       <div class="flex items-center justify-between border-b border-border px-4 py-3">
         <h2 class="text-sm font-semibold text-ink">仓库列表</h2>
-        <span class="text-xs text-muted">共 {{ repos.length }} 个仓库</span>
+        <div class="flex items-center gap-3">
+          <label class="flex items-center gap-2 text-xs text-muted">
+            <n-switch v-model:value="includeArchived" size="small" @update:value="loadRepos" />
+            显示已归档
+          </label>
+          <span class="text-xs text-muted">共 {{ repos.length }} 个仓库</span>
+        </div>
       </div>
       <div class="p-4">
         <loading-state v-if="loading && repos.length === 0" message="正在加载仓库列表…" />
@@ -766,6 +871,13 @@ onMounted(() => {
         <n-form-item label="分支">
           <n-input v-model:value="editForm.branch" placeholder="main" clearable />
         </n-form-item>
+        <n-form-item label="角色">
+          <n-select
+            v-model:value="editForm.role"
+            :options="roleOptions"
+            placeholder="选择角色（派生 fork 才能同步 main 分支）"
+          />
+        </n-form-item>
         <n-form-item label="父仓库（Fork 来源）">
           <n-select
             v-model:value="editForm.parent_repository_id"
@@ -791,9 +903,21 @@ onMounted(() => {
           />
         </n-form-item>
         <n-alert v-if="editError" type="error" :bordered="false" class="mb-3">{{ editError }}</n-alert>
-        <div class="flex justify-end gap-2">
-          <n-button secondary :disabled="editSaving" @click="showEdit = false">取消</n-button>
-          <n-button type="primary" :loading="editSaving" @click="submitEdit">保存</n-button>
+        <div class="flex items-center justify-between gap-2">
+          <n-button
+            v-if="editTarget"
+            size="small"
+            secondary
+            type="error"
+            :loading="lifecycleBusy === editTarget.id"
+            @click="hardDeleteRow(editTarget)"
+          >
+            彻底删除
+          </n-button>
+          <div class="flex justify-end gap-2">
+            <n-button secondary :disabled="editSaving" @click="showEdit = false">取消</n-button>
+            <n-button type="primary" :loading="editSaving" @click="submitEdit">保存</n-button>
+          </div>
         </div>
       </n-form>
     </n-modal>

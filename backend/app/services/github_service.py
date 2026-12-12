@@ -3,15 +3,15 @@ from __future__ import annotations
 
 import subprocess
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import GithubRepository, SyncChange, SyncHistory
+from app.models import GithubRepository, SourceFile, SyncChange, SyncHistory
 from app.observability import log_event
 from app.services.importer import import_corpus
 
@@ -182,8 +182,50 @@ def update_repository(db: Session, repo: GithubRepository, **changes: Any) -> Gi
     return repo
 
 
-def list_repositories(db: Session) -> list[GithubRepository]:
-    return list(db.scalars(select(GithubRepository).order_by(GithubRepository.id)))
+def list_repositories(db: Session, *, include_archived: bool = False) -> list[GithubRepository]:
+    """List registered repositories, newest rows last.
+
+    Archived rows are hidden by default: ``DELETE /admin/repos/{id}`` keeps the
+    row (sync history and source files stay addressable) and
+    ``include_archived=true`` is the explicit way to list them again.
+    """
+    stmt = select(GithubRepository).order_by(GithubRepository.id)
+    if not include_archived:
+        stmt = stmt.where(GithubRepository.is_archived.is_(False))
+    return list(db.scalars(stmt))
+
+
+def archive_repository(db: Session, repo: GithubRepository) -> GithubRepository:
+    """Soft-delete a repository: hide it, stop scheduled sync, keep history."""
+    now = datetime.now(timezone.utc)
+    repo.is_archived = True
+    repo.archived_at = now
+    repo.deleted_at = now
+    repo.enabled = False
+    repo.auto_sync_enabled = False
+    db.flush()
+    return repo
+
+
+def restore_repository(db: Session, repo: GithubRepository) -> GithubRepository:
+    """Bring an archived repository back; the sync policy stays off on purpose."""
+    repo.is_archived = False
+    repo.archived_at = None
+    repo.deleted_at = None
+    repo.enabled = True
+    db.flush()
+    return repo
+
+
+def repository_usage(db: Session, repo: GithubRepository) -> dict[str, int]:
+    """Child rows that a hard delete would either orphan or be blocked by."""
+    history_count = db.scalar(
+        select(func.count()).select_from(SyncHistory).where(SyncHistory.repository_id == repo.id)
+    )
+    file_count = db.scalar(
+        select(func.count()).select_from(SourceFile).where(SourceFile.repository_id == repo.id)
+    )
+    return {"sync_history": int(history_count or 0), "source_files": int(file_count or 0)}
 
 
 def list_syncs(db: Session) -> list[SyncHistory]:

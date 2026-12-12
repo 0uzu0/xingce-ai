@@ -170,7 +170,8 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 | 登录 401 | 用 `.env` 里的 `XINGCE_ADMIN_EMAIL`；改过密码后 env 里的旧密码不再生效 |
 | 注册返回 400 "Admin registration is disabled" | 正常：管理员只能由 env 引导创建，前端注册默认是 student |
 | 同步 502 SyncError | 容器内没有 git 或网络不通：`docker compose exec api git --version` |
-| 同步返回 `blocked: true`、日志 `github_sync_blocked` | 设计如此：`role=official` 的仓库不允许同步 `main`/`master`/`trunk`。自己 fork 的仓库请把 role 改成 `fork`（仓库管理 → 编辑，或 `PATCH /api/v1/admin/repos/1 {"role":"fork"}`） |
+| 同步返回 `blocked: true`、日志 `github_sync_blocked` | 设计如此：`role=official` 的仓库不允许同步 `main`/`master`/`trunk`。自己的 fork 在仓库列表「设置」里把角色改成 **派生 fork**（v0.3.1 起可选），或 `PATCH /api/v1/admin/repos/1 {"role":"fork"}` |
+| 想删掉一个仓库 | 仓库列表「删除」默认**归档**：从列表隐藏、关闭定时同步，同步历史与来源文件保留，勾选「显示已归档」可恢复；「设置 → 彻底删除」仅在该仓库没有同步历史/来源文件时可用（否则 409 提示改用归档） |
 
 ### 9.1 数据卷权限（v0.2.x 升级必读）
 

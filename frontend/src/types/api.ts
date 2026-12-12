@@ -905,6 +905,10 @@ export interface RepoInfo {
   auto_sync_enabled?: boolean | null
   sync_interval_minutes?: number | null
   last_auto_sync_at?: string | null
+  /** Soft-delete markers: archived rows are hidden unless include_archived=true. */
+  is_archived?: boolean | null
+  archived_at?: string | null
+  deleted_at?: string | null
 }
 
 /** One row of GET /admin/sync/schedule. */

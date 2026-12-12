@@ -500,8 +500,11 @@ def admin_rebuild_search(db: Db, admin: AdminDep):
 
 
 @router.get("/admin/repos", tags=["admin"])
-def admin_repos(db: Db, admin: AdminDep):
-    return [serialize.as_dict(repo) for repo in github_service.list_repositories(db)]
+def admin_repos(db: Db, admin: AdminDep, include_archived: bool = False):
+    return [
+        serialize.as_dict(repo)
+        for repo in github_service.list_repositories(db, include_archived=include_archived)
+    ]
 
 
 @router.post("/admin/repos", tags=["admin"])
@@ -558,18 +561,80 @@ def _source_payload(repo: GithubRepository) -> dict[str, Any]:
 
 
 @router.get("/admin/sources", tags=["admin"])
-def admin_sources(db: Db, admin: AdminDep):
+def admin_sources(db: Db, admin: AdminDep, include_archived: bool = False):
     """Data-source list consumed by the repository page.
 
     Sources and repositories are the same rows today; the endpoint exists so the
     frontend stops probing a missing route (and logging a 404 for every load).
     """
-    return [_source_payload(repo) for repo in github_service.list_repositories(db)]
+    return [
+        _source_payload(repo)
+        for repo in github_service.list_repositories(db, include_archived=include_archived)
+    ]
 
 
 @router.post("/admin/sources/{source_id}/sync", tags=["admin"])
 def admin_sync_source(source_id: int, db: Db, admin: AdminDep, dry_run: bool = False):
     return admin_sync_repo(source_id, db=db, admin=admin, dry_run=dry_run)
+
+
+@router.delete("/admin/sources/{source_id}", tags=["admin"])
+def admin_delete_source(source_id: int, db: Db, admin: AdminDep, hard: bool = False):
+    """Same contract as ``DELETE /admin/repos/{id}`` (kept for the source page)."""
+    return admin_delete_repo(source_id, db=db, admin=admin, hard=hard)
+
+
+@router.post("/admin/sources/{source_id}/restore", tags=["admin"])
+def admin_restore_source(source_id: int, db: Db, admin: AdminDep):
+    return admin_restore_repo(source_id, db=db, admin=admin)
+
+
+@router.delete("/admin/repos/{repo_id}", tags=["admin"])
+def admin_delete_repo(repo_id: int, db: Db, admin: AdminDep, hard: bool = False):
+    """Archive a repository (default) or delete it outright (``hard=true``).
+
+    Archiving is the safe default: the row is hidden from the list, scheduled
+    sync is switched off and ``sync_history``/``source_files`` keep pointing at
+    it. A hard delete is only allowed while the repository has no child rows,
+    so imported questions and sync history can never be orphaned by accident.
+    """
+    repo = db.get(GithubRepository, repo_id)
+    if repo is None:
+        raise NotFoundError("repository not found")
+    usage = github_service.repository_usage(db, repo)
+    if not hard:
+        github_service.archive_repository(db, repo)
+        return {
+            "id": repo.id,
+            "action": "archived",
+            "usage": usage,
+            "message": (
+                "已归档：仓库不再出现在列表中，定时同步已关闭；"
+                "同步历史与来源文件保留，可随时恢复。"
+            ),
+        }
+    if usage["sync_history"] or usage["source_files"]:
+        raise ConflictError(
+            "该仓库已有 "
+            f"{usage['sync_history']} 条同步记录、{usage['source_files']} 个来源文件，"
+            "彻底删除会破坏历史数据；请使用归档（默认），或先解除关联后再删除。"
+        )
+    db.delete(repo)
+    db.flush()
+    return {"id": repo_id, "action": "deleted", "usage": usage, "message": "仓库已彻底删除。"}
+
+
+@router.post("/admin/repos/{repo_id}/restore", tags=["admin"])
+def admin_restore_repo(repo_id: int, db: Db, admin: AdminDep):
+    repo = db.get(GithubRepository, repo_id)
+    if repo is None:
+        raise NotFoundError("repository not found")
+    github_service.restore_repository(db, repo)
+    return {
+        "id": repo.id,
+        "action": "restored",
+        "message": "仓库已恢复（定时同步保持关闭，需要时在列表中重新开启）。",
+    }
 
 
 @router.patch("/admin/repos/{repo_id}", tags=["admin"])

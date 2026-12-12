@@ -93,9 +93,10 @@ export function adminStats(): Promise<AdminStats> {
 
 /* ───────────────────────────── repositories ───────────────────────────── */
 
-/** GET /admin/repos → 仓库列表 */
-export function repos(): Promise<RepoInfo[]> {
-  return api.get<RepoInfo[]>('/admin/repos')
+/** GET /admin/repos → 仓库列表（默认不含已归档；includeArchived=true 时包含） */
+export function repos(includeArchived = false): Promise<RepoInfo[]> {
+  const suffix = includeArchived ? '?include_archived=true' : ''
+  return api.get<RepoInfo[]>(`/admin/repos${suffix}`)
 }
 
 export interface RegisterRepoPayload {
@@ -134,6 +135,23 @@ export interface UpdateRepoPayload {
 /** PATCH /admin/repos/{id} → 修改分支/血缘/定时同步设置（Task-05） */
 export function updateRepo(repoId: number, payload: UpdateRepoPayload): Promise<RepoInfo> {
   return api.patch<RepoInfo>(`/admin/repos/${repoId}`, payload)
+}
+
+export interface RepoLifecycleResult {
+  id: number
+  action: 'archived' | 'deleted' | 'restored'
+  message: string
+  usage?: { sync_history: number; source_files: number }
+}
+
+/** DELETE /admin/repos/{id} → 归档（默认）或彻底删除（hard=true，仅限无子记录时） */
+export function deleteRepo(repoId: number, hard = false): Promise<RepoLifecycleResult> {
+  return api.delete<RepoLifecycleResult>(`/admin/repos/${repoId}?hard=${hard}`)
+}
+
+/** POST /admin/repos/{id}/restore → 恢复已归档仓库 */
+export function restoreRepo(repoId: number): Promise<RepoLifecycleResult> {
+  return api.post<RepoLifecycleResult>(`/admin/repos/${repoId}/restore`)
 }
 
 /** GET /admin/sync/schedule → 各仓库定时同步状态（是否到期、下次到期时间） */
