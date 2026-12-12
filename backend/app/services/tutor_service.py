@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.config import OPENAI_API_KEY, OPENAI_BASE_URL, OPENAI_MODEL
+from app.services import ai_credentials
 from app.models import KnowledgeCard, KnowledgeCardVersion, KnowledgePoint, Question, QuestionKnowledge, QuestionVersion
 from app.schemas import TutorRequest
 from app.services import rag_service
@@ -170,8 +170,12 @@ def _call_model(request: TutorRequest, facts: dict[str, Any]) -> str | None:
     """Best-effort model text; returned as AI text, never as an official source."""
     if not model_configured():
         return None
-    from app.config import OPENAI_API_KEY, OPENAI_BASE_URL, OPENAI_MODEL
+    from app.services import ai_credentials
     import urllib.request
+
+    base_url = ai_credentials.get_base_url()
+    api_key = ai_credentials.get_api_key()
+    model_name = ai_credentials.get_model()
 
     sections = {item["key"]: item["text"] for item in facts["sections"]}
     request_data = getattr(request, "__dict__", {})
@@ -184,7 +188,7 @@ def _call_model(request: TutorRequest, facts: dict[str, Any]) -> str | None:
             user_question = str(value)
             break
     payload = {
-        "model": OPENAI_MODEL,
+        "model": model_name,
         "messages": [
             {
                 "role": "system",
@@ -208,9 +212,9 @@ def _call_model(request: TutorRequest, facts: dict[str, Any]) -> str | None:
         "temperature": 0.2,
     }
     req = urllib.request.Request(
-        f"{OPENAI_BASE_URL.rstrip('/')}/chat/completions",
+        f"{base_url.rstrip('/')}/chat/completions",
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {OPENAI_API_KEY}"},
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
         method="POST",
     )
     try:
@@ -229,7 +233,7 @@ def nine_section_explanation(db: Session, request: TutorRequest) -> dict[str, An
             for section in facts["sections"]:
                 if section["key"] == "ai_explanation":
                     section["text"] = f"{section['text']}\n\n模型补充（非官方）：{text}"
-            facts["model"] = OPENAI_MODEL
+            facts["model"] = ai_credentials.get_model()
             facts["local"] = False
         else:
             facts["fallback"] = "local_fallback"

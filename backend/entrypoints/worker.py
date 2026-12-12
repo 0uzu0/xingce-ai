@@ -21,6 +21,7 @@ import time
 sys.path.insert(0, "/app")
 
 from app.database import SessionLocal  # noqa: E402
+from app.services import ai_credentials  # noqa: E402
 from app.services.distill_worker import recover_interrupted, run_pending  # noqa: E402
 
 INTERVAL = int(os.getenv("XINGCE_WORKER_INTERVAL_SECONDS", "30"))
@@ -43,6 +44,8 @@ def main() -> None:
         try:
             db = SessionLocal()
             try:
+                # Pick up keys entered in the web UI without a container restart.
+                ai_credentials.refresh_from_db(db)
                 # Recover tasks stuck in "running" (e.g. a container restart
                 # mid-task) before claiming fresh work. Same recovery the API
                 # endpoint performs; see distill_worker.recover_interrupted.

@@ -1043,7 +1043,7 @@ def admin_settings(db: Db, admin: AdminDep):
 
 @router.patch("/admin/settings", response_model=AdminSettingsOut, tags=["admin"])
 def admin_update_settings(payload: AdminSettingsUpdate, db: Db, admin: AdminDep):
-    return admin_config_service.update_settings(db, payload)
+    return admin_config_service.update_settings(db, payload, updated_by=getattr(admin, "id", None))
 
 
 # --------------------------------------------------------------------------- #

@@ -15,9 +15,9 @@ from app.models import GeneratedQuestion
 
 
 def model_configured() -> bool:
-    from app.config import OPENAI_API_KEY, OPENAI_BASE_URL
+    from app.services import ai_credentials
 
-    return bool(OPENAI_BASE_URL and OPENAI_API_KEY)
+    return ai_credentials.is_enabled()
 
 
 def content_hash(stem: str) -> str:
@@ -87,7 +87,7 @@ def validate_question(item: dict[str, Any]) -> dict[str, Any]:
 
 
 def _call_model(point: str, difficulty: str, count: int) -> list[dict[str, Any]]:
-    from app.config import OPENAI_API_KEY, OPENAI_BASE_URL, OPENAI_MODEL
+    from app.services import ai_credentials
     import urllib.request
 
     system = (
@@ -97,7 +97,7 @@ def _call_model(point: str, difficulty: str, count: int) -> list[dict[str, Any]]
         "Mark nothing as an official/real exam question."
     )
     body = {
-        "model": OPENAI_MODEL,
+        "model": ai_credentials.get_model(),
         "messages": [
             {"role": "system", "content": system},
             {
@@ -111,9 +111,9 @@ def _call_model(point: str, difficulty: str, count: int) -> list[dict[str, Any]]
         "temperature": 0.3,
     }
     req = urllib.request.Request(
-        f"{OPENAI_BASE_URL.rstrip('/')}/chat/completions",
+        f"{ai_credentials.get_base_url().rstrip('/')}/chat/completions",
         data=json.dumps(body).encode("utf-8"),
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {OPENAI_API_KEY}"},
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {ai_credentials.get_api_key()}"},
         method="POST",
     )
     try:
@@ -171,7 +171,7 @@ def generate_questions(
         raise BadRequestError("count must be between 1 and 20")
     if not model_configured():
         raise BadGatewayError("no configured model; cannot generate AI questions")
-    from app.config import OPENAI_MODEL
+    from app.services import ai_credentials
 
     raw = _call_model(point.strip(), difficulty or "medium", count)
     created: list[dict[str, Any]] = []
@@ -186,7 +186,7 @@ def generate_questions(
             ):
                 skipped.append(validated["content_hash"])
                 continue
-            row = _persist(db, user_id, validated, source_model=OPENAI_MODEL or "configured-model")
+            row = _persist(db, user_id, validated, source_model=ai_credentials.get_model() or "configured-model")
             created.append(
                 {
                     "id": row.id,
@@ -212,7 +212,7 @@ def generate_questions(
     return {
         "items": created,
         "count": len(created),
-        "generated_by_model": OPENAI_MODEL or "configured-model",
+        "generated_by_model": ai_credentials.get_model() or "configured-model",
         "is_ai_generated": True,
         "note": "AI-generated practice questions; not real exam questions.",
         "skipped": skipped,

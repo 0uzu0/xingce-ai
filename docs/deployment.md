@@ -68,7 +68,7 @@ SQLite 不要放在 SMB/NFS 上（WAL 与文件锁不可靠）。
 - `XINGCE_ALLOW_ADMIN_SELF_REGISTER`：默认 `false`，`POST /auth/register` 传 `role=admin` 会返回 400。
 - `XINGCE_CORS_ORIGINS`：逗号分隔的来源列表。
 - `XINGCE_GITHUB_STAGING_PATH`：GitHub 同步暂存目录，默认 `data/staging`；按 `<owner__repo>` 克隆，需要 `git`（镜像已内置，缺失时同步接口返回 502）。
-- `OPENAI_API_KEY` / `OPENAI_BASE_URL` / `OPENAI_MODEL`：可选（也接受 `XINGCE_AI_*` 前缀）；留空时蒸馏任务保持 `pending`，AI 讲解回退本地知识卡，不调用伪实现。
+- `OPENAI_API_KEY` / `OPENAI_BASE_URL` / `OPENAI_MODEL`：可选（也接受 `XINGCE_AI_*` 前缀）；也可以在管理后台「系统设置 → AI 接入」直接填写（密钥 Fernet 加密存入 `ai_settings` 表、只回显掩码）。**环境变量优先于网页配置**：两者都填时以环境变量为准，`XINGCE_AI_KEY_SOURCE` 语义为 `env`/`database`/`none`。留空时蒸馏任务保持 `pending`，AI 讲解回退本地知识卡，不调用伪实现。
 
 ## 验收与自检
 ```powershell

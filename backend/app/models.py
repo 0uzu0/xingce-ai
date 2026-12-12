@@ -978,6 +978,26 @@ class ModelConfig(Base):
     distill_tasks: Mapped[list[DistillTask]] = relationship(back_populates="model_config")
 
 
+class AiSettings(TimestampMixin, Base):
+    """Singleton row holding AI credentials configured from the web UI.
+
+    The API key is stored encrypted (see ``app.services.ai_credentials``); the
+    plaintext is never written to the database or returned by the API. Values in
+    the environment still win over this row, so an operator can pin a key
+    without touching the UI.
+    """
+
+    __tablename__ = "ai_settings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    base_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    model: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    api_key_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Last four characters of the key, kept for display only ("sk-…9f2a").
+    api_key_hint: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    updated_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
 class SystemLog(Base):
     __tablename__ = "system_logs"
     __table_args__ = (

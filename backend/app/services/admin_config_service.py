@@ -18,6 +18,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import DATA_DIR, settings
+from app.services import ai_credentials
 from app.errors import BadRequestError, NotFoundError
 from app.models import (
     DistillTask,
@@ -376,27 +377,17 @@ def build_prompt_preview(db: Session, name: str, qid: str) -> str:
 
 
 def current_ai_base_url() -> str:
-    return (
-        os.getenv("XINGCE_AI_BASE_URL")
-        or os.getenv("OPENAI_BASE_URL")
-        or settings.ai_base_url
-        or ""
-    ).strip()
+    """Base URL in effect: environment first, then the value stored via the UI."""
+    return ai_credentials.get_base_url()
 
 
 def current_ai_api_key() -> str:
-    return (
-        os.getenv("XINGCE_AI_API_KEY")
-        or os.getenv("OPENAI_API_KEY")
-        or settings.ai_api_key
-        or ""
-    ).strip()
+    """API key in effect: environment first, then the decrypted stored key."""
+    return ai_credentials.get_api_key()
 
 
 def current_ai_model() -> str:
-    return (
-        os.getenv("XINGCE_AI_MODEL") or os.getenv("OPENAI_MODEL") or settings.ai_model or ""
-    ).strip()
+    return ai_credentials.get_model()
 
 
 def resolve_runtime_model(db: Session) -> tuple[str, str, str | None]:
@@ -554,8 +545,11 @@ def build_settings_payload(db: Session) -> dict[str, Any]:
             or 0
         ),
         "ai_base_url_masked": mask_base_url(ai_base_url),
+        "ai_base_url": ai_base_url or None,
         "ai_model": current_ai_model(),
         "ai_enabled": bool(ai_base_url) and bool(ai_api_key),
+        "ai_api_key_masked": ai_credentials.mask_secret(ai_api_key),
+        "ai_key_source": ai_credentials.key_source(),
         "allow_admin_self_register": bool(settings.allow_admin_self_register),
         "github_staging_path": str(settings.github_staging_path),
         "data_dir": str(DATA_DIR),
@@ -563,11 +557,29 @@ def build_settings_payload(db: Session) -> dict[str, Any]:
     }
 
 
-def update_settings(db: Session, payload: Any) -> dict[str, Any]:
+def update_settings(db: Session, payload: Any, *, updated_by: int | None = None) -> dict[str, Any]:
+    """Persist the editable settings and return the refreshed summary.
+
+    AI credentials are stored in the database (the key encrypted); values from
+    the environment still win at runtime and are reported via
+    `ai_key_source`.
+    """
     data = payload.model_dump(exclude_unset=True)
     if data.get("allow_admin_self_register") is not None:
         object.__setattr__(
             settings, "allow_admin_self_register", bool(data["allow_admin_self_register"])
+        )
+    ai_changed = any(
+        key in data for key in ("ai_base_url", "ai_model", "ai_api_key", "clear_ai_api_key")
+    )
+    if ai_changed:
+        ai_credentials.store(
+            db,
+            base_url=data.get("ai_base_url"),
+            model=data.get("ai_model"),
+            api_key=data.get("ai_api_key"),
+            clear_api_key=bool(data.get("clear_ai_api_key")),
+            updated_by=updated_by,
         )
     result = build_settings_payload(db)
     result["note"] = SETTINGS_NOTE

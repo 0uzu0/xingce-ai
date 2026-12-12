@@ -1,4 +1,4 @@
-﻿"""Application factory: API prefix, CORS, structured logging, global errors."""
+"""Application factory: API prefix, CORS, structured logging, global errors."""
 from __future__ import annotations
 
 import asyncio
@@ -50,6 +50,15 @@ async def lifespan(app: FastAPI):
                     "bootstrap administrator skipped: %s", exc
                 )
 
+    # AI credentials stored from the web UI live in the database; the cache must
+    # be warm before the first model call (env values still take precedence).
+    if writable:
+        from sqlalchemy.orm import Session as _Session
+
+        from app.services import ai_credentials
+
+        with _Session(bind=engine) as db:
+            ai_credentials.refresh_from_db(db)
     # Per-repository scheduled sync runs in-process; disabled unless configured.
     auto_sync_stop = asyncio.Event()
     auto_sync_task: asyncio.Task | None = None
@@ -71,7 +80,7 @@ def create_app() -> FastAPI:
     configure_logging()
     app = FastAPI(
         title="Xingce AI Backend",
-        version="0.2.4",
+        version="0.3.0",
         lifespan=lifespan,
     )
     app.add_middleware(

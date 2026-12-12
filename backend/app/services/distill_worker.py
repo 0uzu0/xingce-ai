@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
@@ -12,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import DistillTask, ModelConfig, PromptVersion, Question, QuestionVersion
+from app.services import ai_credentials
 from app.services.knowledge_aggregation_service import (
     aggregate_task,
     ensure_review_flags,
@@ -46,9 +48,14 @@ def _default_client(db: Session, task: DistillTask) -> Callable[[dict[str, Any]]
     """Build an OpenAI-compatible client; deliberately no-op when unconfigured."""
     model = db.scalar(select(ModelConfig).where(ModelConfig.id == task.model_config_id)) if task.model_config_id else None
     prompt = db.scalar(select(PromptVersion).where(PromptVersion.id == task.prompt_version_id)) if task.prompt_version_id else None
-    base_url = str(getattr(model, "base_url", None) or settings.ai_base_url or "").strip()
-    api_key = str(getattr(model, "api_key", None) or settings.ai_api_key or "").strip()
-    model_name = str(getattr(model, "name", None) or task.model_name or settings.ai_model or "")
+    base_url = str(getattr(model, "base_url", None) or ai_credentials.get_base_url() or "").strip()
+    # A model config names an env var; the UI-stored key is the fallback.
+    env_name = str(getattr(model, "api_key_env", None) or "").strip()
+    api_key = (os.getenv(env_name) or "").strip() if env_name else ""
+    api_key = api_key or ai_credentials.get_api_key()
+    model_name = str(
+        getattr(model, "name", None) or task.model_name or ai_credentials.get_model() or ""
+    )
     system_prompt = str(getattr(prompt, "content", None) or "基于官方解析生成知识点卡片；不得编造答案。")
     if not (base_url and api_key and model_name):
         raise RuntimeError("no configured model; queue left pending")
@@ -290,14 +297,14 @@ def run_pending(
         "failed": 0,
         "skipped": 0,
         "review_required": 0,
-        "model_configured": bool(model_client) or bool(settings.ai_enabled),
+        "model_configured": bool(model_client) or ai_credentials.is_enabled(),
         "concurrency": workers,
         "mode": "serial",
     }
     if not tasks:
         return result
     if model_client is None:
-        if not allow_local or not settings.ai_enabled:
+        if not allow_local or not ai_credentials.is_enabled():
             result["reason"] = "no configured model; queue left pending"
             return result
         try:

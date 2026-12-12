@@ -320,7 +320,7 @@ const columns = computed<DataTableColumns<AdminModel>>(() => [
     </PageHeader>
 
     <n-alert type="info" :bordered="false" class="mb-4">
-      密钥由服务端环境变量持有：此处只登记环境变量名（如 <code class="font-mono">XINGCE_AI_API_KEY</code>），不会保存或显示明文密钥。
+      密钥有两种来源：全局密钥可在「系统设置 → AI 接入」中填写（加密入库）；此处为单个模型登记环境变量名（如 <code class="font-mono">XINGCE_AI_API_KEY</code>），不会保存或显示明文密钥。
     </n-alert>
 
     <DataCard>
@@ -370,7 +370,7 @@ const columns = computed<DataTableColumns<AdminModel>>(() => [
             placeholder="XINGCE_AI_API_KEY"
           />
           <template #feedback>
-            填环境变量名，不填明文密钥；密钥由服务端环境变量持有。
+            填环境变量名，不填明文密钥；全局密钥在「系统设置 → AI 接入」中配置。
           </template>
         </n-form-item>
         <n-form-item label="启用" path="enabled">

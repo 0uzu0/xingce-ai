@@ -161,8 +161,13 @@ export interface AdminSettings {
   user_count: number
   distill_pending: number
   ai_base_url_masked?: string | null
+  ai_base_url?: string | null
   ai_model?: string | null
   ai_enabled: boolean
+  /** 已存密钥的掩码（如 sk-…9f2a）；从未保存过则为 null */
+  ai_api_key_masked?: string | null
+  /** 生效中的密钥来源：env / database / none */
+  ai_key_source?: string | null
   allow_admin_self_register: boolean
   github_staging_path?: string | null
   data_dir: string
@@ -172,6 +177,10 @@ export interface AdminSettings {
 
 export interface AdminSettingsPatchPayload {
   allow_admin_self_register?: boolean
+  ai_base_url?: string
+  ai_model?: string
+  ai_api_key?: string
+  clear_ai_api_key?: boolean
 }
 
 /* ------------------------------------------------------------------ *

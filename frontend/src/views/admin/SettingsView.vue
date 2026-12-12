@@ -1,9 +1,18 @@
 <script setup lang="ts">
 /**
- * 系统设置 —— 只读展示运行时配置；仅「允许管理员自助注册」可在线切换。
+ * 系统设置 —— 运行时配置总览；AI 接入（Base URL / 模型 / API Key）与
+ * 「允许管理员自助注册」可在线保存。API Key 加密入库，环境变量优先。
  */
-import { computed, onMounted, ref } from 'vue'
-import { NAlert, NButton, NSkeleton, NSwitch, NTag, useMessage } from 'naive-ui'
+import { computed, onMounted, reactive, ref } from 'vue'
+import {
+  NAlert,
+  NButton,
+  NInput,
+  NSkeleton,
+  NSwitch,
+  NTag,
+  useMessage,
+} from 'naive-ui'
 import { ApiError } from '@/api'
 import { adminSettingsApi, type AdminSettings } from '@/api/adminConfig'
 import PageHeader from '@/components/common/PageHeader.vue'
@@ -22,11 +31,23 @@ const saving = ref(false)
 const note = ref('')
 const updateError = ref('')
 
+/** AI 接入表单：key 输入框只用于「写入新 key」，不会回显已存值 */
+const aiForm = reactive({ base_url: '', model: '', api_key: '' })
+const aiSaving = ref(false)
+const showKeyInput = ref(false)
+
+function syncAiForm(data: AdminSettings): void {
+  aiForm.base_url = data.ai_base_url ?? ''
+  aiForm.model = data.ai_model ?? ''
+  aiForm.api_key = ''
+}
+
 async function load(): Promise<void> {
   loading.value = true
   error.value = ''
   try {
     settings.value = await adminSettingsApi.get()
+    syncAiForm(settings.value)
   } catch (e) {
     error.value = e instanceof ApiError ? e.message : '加载系统设置失败，请稍后重试'
   } finally {
@@ -35,6 +56,51 @@ async function load(): Promise<void> {
 }
 
 onMounted(load)
+
+const aiKeySourceLabel = computed(() => {
+  const source = settings.value?.ai_key_source
+  if (source === 'env') return '环境变量'
+  if (source === 'database') return '网页端保存'
+  return '未配置'
+})
+
+async function saveAiSettings(): Promise<void> {
+  aiSaving.value = true
+  updateError.value = ''
+  try {
+    const payload: Record<string, string> = {
+      ai_base_url: aiForm.base_url.trim(),
+      ai_model: aiForm.model.trim(),
+    }
+    if (aiForm.api_key.trim()) payload.ai_api_key = aiForm.api_key.trim()
+    const updated = await adminSettingsApi.patch(payload)
+    settings.value = { ...settings.value, ...updated } as AdminSettings
+    syncAiForm(settings.value)
+    showKeyInput.value = false
+    message.success('AI 配置已保存')
+  } catch (e) {
+    updateError.value = e instanceof ApiError ? e.message : '保存 AI 配置失败'
+    message.error(updateError.value)
+  } finally {
+    aiSaving.value = false
+  }
+}
+
+async function clearAiKey(): Promise<void> {
+  aiSaving.value = true
+  updateError.value = ''
+  try {
+    const updated = await adminSettingsApi.patch({ clear_ai_api_key: true })
+    settings.value = { ...settings.value, ...updated } as AdminSettings
+    syncAiForm(settings.value)
+    message.success('已清除网页端保存的密钥')
+  } catch (e) {
+    updateError.value = e instanceof ApiError ? e.message : '清除密钥失败'
+    message.error(updateError.value)
+  } finally {
+    aiSaving.value = false
+  }
+}
 
 async function onToggleSelfRegister(value: boolean): Promise<void> {
   if (!settings.value) return
@@ -89,14 +155,6 @@ const databaseFields = computed<FieldRow[]>(() => {
   ]
 })
 
-const aiFields = computed<FieldRow[]>(() => {
-  const data = settings.value
-  if (!data) return []
-  return [
-    { label: 'Base URL（掩码）', value: data.ai_base_url_masked || '--', mono: true },
-    { label: '模型名', value: data.ai_model || '--', mono: true },
-  ]
-})
 
 const repoFields = computed<FieldRow[]>(() => {
   const data = settings.value
@@ -120,7 +178,7 @@ const dataDirFields = computed<FieldRow[]>(() => {
     </PageHeader>
 
     <n-alert type="info" :bordered="false" class="mb-4">
-      这些是运行时配置，修改只在当前进程生效（服务重启后恢复默认）。
+      上方数据概况为只读；AI 接入与管理员注册开关可在线保存，保存后立即生效。
     </n-alert>
 
     <n-skeleton v-if="loading" text :repeat="8" class="mb-4" />
@@ -148,21 +206,67 @@ const dataDirFields = computed<FieldRow[]>(() => {
 
       <!-- AI -->
       <DataCard class="mb-4">
-        <div class="mb-3 px-1 text-sm font-medium text-ink">AI 接入</div>
-        <dl class="grid gap-x-6 gap-y-3 px-1 sm:grid-cols-2 lg:grid-cols-3">
-          <div v-for="field in aiFields" :key="field.label" class="min-w-0">
-            <dt class="text-xs text-muted">{{ field.label }}</dt>
-            <dd class="mt-0.5 break-all font-mono text-xs text-ink">{{ field.value }}</dd>
+        <div class="mb-3 flex items-center justify-between px-1">
+          <div class="text-sm font-medium text-ink">AI 接入</div>
+          <n-tag :type="settings.ai_enabled ? 'success' : 'default'" size="small">
+            {{ settings.ai_enabled ? '已启用' : '未启用' }}
+          </n-tag>
+        </div>
+        <n-alert
+          v-if="settings.ai_key_source === 'env'"
+          type="info"
+          :bordered="false"
+          class="mb-3"
+        >
+          当前密钥来自环境变量（XINGCE_AI_API_KEY），环境变量优先于网页端配置。
+        </n-alert>
+        <div class="grid gap-3 px-1 sm:grid-cols-2">
+          <div>
+            <div class="mb-1 text-xs text-muted">Base URL</div>
+            <n-input
+              v-model:value="aiForm.base_url"
+              placeholder="https://api.example.com/v1"
+              :disabled="aiSaving"
+            />
           </div>
-          <div class="min-w-0">
-            <dt class="text-xs text-muted">AI 是否启用</dt>
-            <dd class="mt-0.5">
-              <n-tag :type="settings.ai_enabled ? 'success' : 'default'" size="small">
-                {{ settings.ai_enabled ? '已启用' : '未启用' }}
-              </n-tag>
-            </dd>
+          <div>
+            <div class="mb-1 text-xs text-muted">模型名</div>
+            <n-input v-model:value="aiForm.model" placeholder="deepseek-chat" :disabled="aiSaving" />
           </div>
-        </dl>
+          <div class="sm:col-span-2">
+            <div class="mb-1 flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs text-muted">API Key</span>
+              <span class="text-xs text-muted">
+                来源：{{ aiKeySourceLabel }}
+                <template v-if="settings.ai_api_key_masked">
+                  （当前 {{ settings.ai_api_key_masked }}）
+                </template>
+              </span>
+            </div>
+            <n-input
+              v-if="showKeyInput"
+              v-model:value="aiForm.api_key"
+              type="password"
+              show-password-on="click"
+              placeholder="粘贴新的 API Key（保存后不再回显）"
+              :disabled="aiSaving"
+            />
+            <n-button v-else size="small" @click="showKeyInput = true">
+              {{ settings.ai_api_key_masked ? '更换密钥' : '填写密钥' }}
+            </n-button>
+          </div>
+        </div>
+        <div class="mt-3 flex flex-wrap gap-2 px-1">
+          <n-button type="primary" :loading="aiSaving" @click="saveAiSettings">
+            保存 AI 配置
+          </n-button>
+          <n-button v-if="settings.ai_api_key_masked" :disabled="aiSaving" @click="clearAiKey">
+            清除已存密钥
+          </n-button>
+        </div>
+        <div class="mt-2 px-1 text-xs text-muted">
+          密钥加密存于数据库；环境变量 XINGCE_AI_API_KEY 优先。保存后立即生效，无需重启。
+        </div>
       </DataCard>
 
       <!-- 注册开关 -->

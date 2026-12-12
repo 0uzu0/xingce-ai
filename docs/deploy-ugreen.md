@@ -31,7 +31,7 @@ mv .env.example .env
 ## 2. 写 `.env`
 
 ```ini
-XINGCE_VERSION=v0.1.0          # 与 Release tag 一致
+XINGCE_VERSION=v0.3.0          # 与 Release tag 一致
 XINGCE_PORT=8080               # 网页端口，冲突就换
 TZ=Asia/Shanghai
 
@@ -42,7 +42,8 @@ XINGCE_CORS_ORIGINS=*
 XINGCE_ADMIN_EMAIL=admin@example.com
 XINGCE_ADMIN_PASSWORD=换成你的强密码
 
-# 模型接入，留空则蒸馏任务保持 pending，不会编造结果
+# 模型接入：可直接留空，登录后台「系统设置 → AI 接入」在线填写（加密入库，只回显掩码）
+# 两者都填时环境变量优先
 OPENAI_API_KEY=
 OPENAI_BASE_URL=
 OPENAI_MODEL=

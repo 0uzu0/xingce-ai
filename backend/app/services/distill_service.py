@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import DistillTask, Question, QuestionVersion
+from app.services import ai_credentials
 
 
 def enqueue(
@@ -99,7 +100,7 @@ def process_pending(db: Session) -> dict[str, Any]:
     backlog = db.scalar(
         select(func.count()).select_from(DistillTask).where(DistillTask.status == "pending")
     )
-    enabled = settings.ai_enabled and bool(settings.ai_base_url) and bool(settings.ai_api_key)
+    enabled = ai_credentials.is_enabled()
     return {
         "pending": int(backlog or 0),
         "processed": 0,

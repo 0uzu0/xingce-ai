@@ -662,8 +662,11 @@ class AdminSettingsOut(BaseModel):
     user_count: int = 0
     distill_pending: int = 0
     ai_base_url_masked: str | None = None
+    ai_base_url: str | None = None
     ai_model: str | None = None
     ai_enabled: bool = False
+    ai_api_key_masked: str | None = None
+    ai_key_source: str | None = None
     allow_admin_self_register: bool = False
     github_staging_path: str | None = None
     data_dir: str = ""
@@ -671,7 +674,17 @@ class AdminSettingsOut(BaseModel):
 
 
 class AdminSettingsUpdate(BaseModel):
+    """Partial update of admin settings.
+
+    AI fields are stored in the database and encrypted; an environment variable
+    with the same value still takes precedence at runtime.
+    """
+
     allow_admin_self_register: bool | None = None
+    ai_base_url: str | None = None
+    ai_model: str | None = None
+    ai_api_key: str | None = None
+    clear_ai_api_key: bool = False
 
 
 # --------------------------------------------------------------------------- #

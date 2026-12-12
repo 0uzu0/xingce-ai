@@ -1,7 +1,7 @@
 """Local-only AI tutor facts and distillation queue facade.
 
-No external model is called unless XINGCE_AI_BASE_URL and XINGCE_AI_API_KEY
-are explicitly configured. Local explanations always come from the DB.
+No external model is called unless a base URL and an API key are configured
+(environment variables, or the key stored from the admin web UI). Local explanations always come from the DB.
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.config import OPENAI_API_KEY, OPENAI_BASE_URL, OPENAI_MODEL
+from app.services import ai_credentials
 from app.models import DistillTask, KnowledgeCard, Question, QuestionVersion
 from app.schemas import TutorRequest
 
@@ -28,7 +28,8 @@ def _request_value(request: Any, data: dict[str, Any], *names: str) -> Any:
 
 
 def model_configured() -> bool:
-    return bool(OPENAI_BASE_URL and OPENAI_API_KEY)
+    """True when a base URL and an API key are configured (env or web UI)."""
+    return ai_credentials.is_enabled()
 
 
 def resolve_question(
