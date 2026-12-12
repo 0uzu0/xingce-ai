@@ -1,4 +1,4 @@
-"""Corpus-sync scheduler — container entrypoint mounted into the api image.
+"""Corpus-sync scheduler — container entrypoint baked into the api image.
 
 Runs ``scripts/sync_corpus.py`` on a timer (repo scripts/ mounted at
 /opt/scripts). sync_corpus.py already performs a pre-sync database backup of

@@ -40,7 +40,13 @@ COPY --chown=xingce:xingce . /app
 # volume (a volume created by an older root-running image stays root-owned),
 # then drops to uid 10001. Without it an upgrade fails with SQLite's
 # "attempt to write a readonly database" and the API crash-loops.
-RUN chmod 0755 /app/docker-entrypoint.sh
+# Container entry scripts for the worker / scheduler containers. They are
+# baked in instead of bind-mounted from the host: a host checkout extracted
+# with a restrictive umask (root:root 0600) made `python /opt/worker.py` fail
+# with `[Errno 13] Permission denied` when the platform runs containers as an
+# unprivileged uid.
+COPY --chown=xingce:xingce entrypoints/ /opt/entrypoints/
+RUN chmod 0755 /opt/entrypoints/*.py /app/docker-entrypoint.sh
 ENTRYPOINT ["/app/docker-entrypoint.sh"]
 
 EXPOSE 8000

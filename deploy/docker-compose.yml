@@ -119,9 +119,10 @@ services:
   worker:
     image: ghcr.io/0uzu0/xingce-ai-api:${XINGCE_VERSION:-latest}
     container_name: xingce-ai-worker
-    # 入口脚本挂载而非烧进镜像，避免为 Docker 改 backend/app 代码：
-    # 蒸馏 worker 本身就是可导入的库（backend/app/services/distill_worker.py）
-    command: ["python", "-u", "/opt/worker.py"]
+    # 入口脚本烧进镜像（backend/entrypoints/），不从宿主目录 bind mount：
+    # 宿主机文件若为 root:root 0600，非 root 容器会 EACCES。
+    # 蒸馏逻辑本身是可导入的库（backend/app/services/distill_worker.py）
+    command: ["python", "-u", "/opt/entrypoints/worker.py"]
     env_file:
       - .env
     environment:
@@ -134,7 +135,6 @@ services:
     volumes:
       - xingce-data:/app/data
       - ./corpus:/app/corpus
-      - ./worker.py:/opt/worker.py:ro
     healthcheck:
       # 心跳文件：每轮循环 touch 一次，超过 3 个周期未更新判定不健康
       test:
@@ -152,7 +152,7 @@ services:
   scheduler:
     image: ghcr.io/0uzu0/xingce-ai-api:${XINGCE_VERSION:-latest}
     container_name: xingce-ai-scheduler
-    command: ["python", "-u", "/opt/scheduler.py"]
+    command: ["python", "-u", "/opt/entrypoints/scheduler.py"]
     env_file:
       - .env
     environment:
@@ -171,7 +171,6 @@ services:
       - ./corpus:/app/corpus
       # 仓库级同步脚本（backend 镜像里不含 scripts/）
       - ../scripts:/opt/scripts:ro
-      - ./scheduler.py:/opt/scheduler.py:ro
     healthcheck:
       test:
         - CMD

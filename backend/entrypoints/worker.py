@@ -1,4 +1,4 @@
-"""Distill worker loop — container entrypoint mounted into the api image.
+"""Distill worker loop — container entrypoint baked into the api image.
 
 Why this file exists: the distill logic lives in
 ``backend/app/services/distill_worker.py`` as an importable library; it is

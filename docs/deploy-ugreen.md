@@ -113,7 +113,7 @@ curl -X POST http://<NAS-IP>:8080/api/v1/admin/distill/process \
 
 ```bash
 cd /volume1/docker/xingce-ai
-sed -i 's/^XINGCE_VERSION=.*/XINGCE_VERSION=v0.2.2/' .env
+sed -i 's/^XINGCE_VERSION=.*/XINGCE_VERSION=v0.2.3/' .env
 docker compose pull
 docker compose up -d
 ```
@@ -151,6 +151,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 | `dependency failed to start: container xingce-ai-api is unhealthy` | 只是连坐：先修 api。api 修好后 web 会自动重启；必要时 `docker compose up -d --force-recreate web` |
 | `mkdir() "/var/cache/nginx/client_temp" failed (13: Permission denied)`、`nginx: [warn] the "user" directive makes sense only if the master process runs with super-user privileges` | 容器被强制以非 root 用户启动（compose 的 `user:`、UGOS 的 user 设置、K8s `runAsUser`）。v0.2.2 起 web 镜像改用非特权 nginx（监听 8080，pid/temp 在 `/tmp`），任意 uid 都能起；旧镜像请去掉 `user:` 覆盖或设 `user: "0:0"` |
 | 日志出现 `running as uid 10000:10000 but /app/data is not writable by it` | 平台强制了 uid，而数据卷属主不是它。见 §9.2 |
+| `python: can't open file '/opt/worker.py': [Errno 13] Permission denied`（v0.2.2 及更早） | 旧镜像把 `deploy/worker.py`、`deploy/scheduler.py` 从宿主目录 bind mount 进容器；若这两个文件是 root:root 0600（用 root 解压 zip、umask 077 创建），非 root 容器读不到。临时修：`chmod -R a+rX deploy`；v0.2.3 起入口脚本已烧进镜像，不再挂载 |
 | `/api/v1/health` 返回 `"status": "degraded"`、`"database": "read-only"` | 后端以只读模式活着（防止 crash-loop），按上一行修权限；修好后重启 api |
 | 8080 打不开 | `docker compose ps` 看 web 是否起来；确认端口没被 UGOS 应用占用 |
 | 登录 401 | 用 `.env` 里的 `XINGCE_ADMIN_EMAIL`；改过密码后 env 里的旧密码不再生效 |
