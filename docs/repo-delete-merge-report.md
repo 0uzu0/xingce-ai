@@ -56,21 +56,32 @@ sqlalchemy.exc.OperationalError: (sqlite3.OperationalError) database is locked
 | `backend/tests/test_admin_repo_lifecycle.py` | 重写为 6 条（真删除/级联清理/题库不受影响/父子血缘/软删仍可用/fork 可同步主分支/404） |
 | `backend/tests/test_sync_git.py` | 新增写锁释放与失败落库测试 |
 | `docs/api.md` | 补充 `DELETE /admin/repos/{repo_id}` 语义与 `/admin/sources` 别名说明 |
-| `backend/app/main.py`、`deploy/.env.example` | 版本号 → `0.3.2` / `v0.3.2` |
+| `backend/app/main.py`、`deploy/.env.example` | 版本号 → `0.3.2` / `v0.3.2`，随后 `0.3.3` / `v0.3.3` |
+
+## 4.1 顺带交付：试卷列表可按年份/地区/科目筛选（v0.3.3）
+
+`GET /api/v1/papers` 原来只能翻页，题库涨到几百套卷子后基本没法用。现在支持：
+
+- `year`（1900-2999，越界返回 422）、`region`、`subject`，三者可任意组合；
+- `q` 按标题模糊匹配（大小写不敏感）；
+- 分页同时接受 `page`+`page_size`（原契约）与 `limit`+`offset`（同时给出时以 `limit/offset` 为准），老调用方无需改动；
+- 仍然只返回 `status=active` 的试卷。
+
+新增 `backend/tests/test_papers_list.py`（6 条）：默认只列 active、年份/地区/科目组合过滤、非法年份 422、标题搜索、`limit/offset` 别名、`page/page_size` 兼容。
 
 ## 5. 验证
 
-- 后端：`pytest -q` **184 passed, 0 failed**（新增 1 条写锁测试，重写 6 条生命周期测试）。
+- 后端：`pytest -q` **190 passed, 0 failed**（新增写锁测试 1 条、重写生命周期 6 条、新增试卷筛选 6 条）。
 - 前端：`vue-tsc --noEmit` 0 错误；`vitest run` **129 passed**；`vite build` 成功。
-- CI：见 GitHub Actions 结果。
+- CI：`v0.3.2`（38cbb91）与 `v0.3.3`（6b4478f）两次 Release 工作流全部 success，镜像已推到 GHCR。
 
 ## 6. 升级方式（NAS）
 
 ```bash
 cd /path/to/xingce-ai/deploy
-sed -i 's/^XINGCE_VERSION=.*/XINGCE_VERSION=v0.3.2/' .env
+sed -i 's/^XINGCE_VERSION=.*/XINGCE_VERSION=v0.3.3/' .env
 docker compose pull
 docker compose up -d
 ```
 
-`docker compose up -d` 会重建 api/worker/scheduler/web 四个容器；`xingce-data` 卷不受影响（题库、账号、答题记录都在里面）。
+`docker compose up -d` 会重建 api/worker/scheduler/web 四个容器；`xingce-data` 卷不受影响（题库、账号、答题记录都在里面）。升级后在「仓库管理」页对不需要的仓库点删除，就是真删除（连同它的同步历史与来源文件登记），不会再出现"删不掉、恢复没用"的情况。
